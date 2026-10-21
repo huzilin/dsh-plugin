@@ -81,6 +81,7 @@ to-qa-testcases → run-qa-testcases ──全绿──→ 票写 qa_accepted �
 4. **`plan-approve` 是「决策 → 影响域清单」的结算点**（不主动落票）：拍板结论是「做 X」时，必须在影响域清单登记票项（条目 → 归宿 + ☐），否则结论只是聊天记录，下次会话丢失；落票由清单驱动后置执行——plan-loop「决策已定案但工单未拆」行动行或实施会话按清单项调 `to-tickets`（格式独占不变）。挂账恢复转票与修复返工票是另外两个合法落票时机（见规则 1），不需要先有拍板文档在手——依据分别是台账「恢复口径」与拍板档结论。**结算会话内禁止加载/调用 `to-tickets`**——部分裁定不构成落票触发，档有未决项保持 `pending`，立票在档翻 `closed` 后按清单项显式触发。**销号的适用条件＝存在对应 effort 的 live spec**：grill 中无 effort spec 的拍板（词汇/ADR 类、图内拍板）无销号流程，结论 inline 落盘即闭环。
 5. **架构正本（如 `docs/architecture.md`，项目自declare「全局架构唯一正本」者）是全局架构唯一最新事实**：`to-spec` 写前读、写完更新；`plan-approve` 拍板若改变了架构事实，**末步改目标 effort 的 spec 相应节并当场销号分流**（变更入口单一化为 spec，不直改权威文档——effort 已归档或无存活 spec 时才直改正本）。它不新建——已存在就维护。
 6. **QA 缺陷环不经过拍板**：缺陷档（`DEF-NN`）是返工依据，修复交 `diagnosing-bugs`（按 E 节「最小复现入口」契约，修复只回写 C 节），**复测按 `- 发现源:` 分流**（QA 轮来源回 `run-qa-testcases` 同命令翻绿；用户来源由 `diagnosing-bugs` 尝试自动复测，跑不通标 `待复测`）；票面 `qa_cases` / `qa_tested` / `qa_accepted` 三标记由测试两 skill 写入，验收条件 = AC 全过 + 该票无未关闭缺陷；缺陷暴露需求级分歧时才转 `to-approval`。
+7. **决策入账（白名单项目，2026-10-21 拍板）**：凡拍板结算（`plan-approve` 每条 settled 裁定）、实施期改变 spec 的取舍（偏离追认／纠偏／选型／迁移编号与账本处置／收口评审处置），**当场** `record_decision` 入 semantica——`scenario` 必含 effort slug（无 effort 的全局档含审批档名），`reasoning` 写备选为何被否，`linked_to` 上游决策 id；**写后回读核验**（写入回执不等于落盘——2026-09-08 实证「声称记 12 条、落盘 0 条」）；汇报列决策 id。回溯既往决策**先查账本再翻文档**（`query_decisions` / `find_precedents`），文档只是账本的证据层。机械守门＝plan-lint 检查[11]（§三「决策账本核验」条）。起因留痕：fact-realtime-consistency 收口（2026-10-21）发现其 10-18 拍板与多项取舍均未入账，且全局指令 2026-10-19 重构时丢了「记」规则、plan 五 skill 零提及 semantica——「记」无规则、「查」无推送、「落」无核验三个空洞同时存在。
 
 ---
 
@@ -215,6 +216,7 @@ to-qa-testcases → run-qa-testcases ──全绿──→ 票写 qa_accepted �
   - **扫描纪律（三条防坑，验收硬项）**：①UTF-8 原生枚举（python3 `os.walk`），**禁止** `git ls-files` 裸输出喂循环（quotepath 八进制转义致中文文件名整批静默漏扫）；②枚举/处理/排除三计数对账并全打印，不齐即中止（防静默跳过、单命令假绿）；③排除区显式清单（`.git`/`.archive`/`.tmp`/`.zvec-grep`/`node_modules` 按名单剪——**不做「一切隐藏目录」泛化剪，`.plan`/`.scratch` 是必扫治理活面**；隐藏文件与 `*.pb.go` 生成物、`*.sql` 迁移冻结史、`*results*.json` 冻结运行日志、二进制后缀、超 5MB 单文件按名剪）。执行体＝skill scripts/ `terms_check.py`（python3 stdlib，bash 3.2 对中文枚举/计数是实证雷区）；sh 保持唯一入口。
   - **零命中词警告（硬性要求）**：词表某词全仓零命中 → ⚠ 曝出交人工核对——词表 typo＝静默零命中＝假绿。警告不计发现数、不翻退出码。
   - **结果并入**：检查[7]发现数并入 plan-lint 总发现数与退出码（0=清零／1=有残留／2=用法错误）；**输出禁套 rtk**（其压缩/统计改写已实证失真）。
+- **决策账本核验（plan-lint 检查[11] `ledger-missing`，2026-10-21 拍板）**：closed 审批档 ⇔ semantica 决策必须对得上（硬规则 7 的机械面）。**effort 归属档**（图内 `approval/`，或全局档经 frontmatter `effort: <slug>` ／ `archived: …/.scratch/<slug>/…` 归属）→ 账本须有 ≥1 条决策文本含该 slug，缺即**硬发现**（计入总数）；**无归属的全局 closed 档** → 账本须含其档名或主题键（去「待拍板-」前缀与日期后缀），缺报 `ledger-missing-global` **警告不计数**——存量 13 份 2026-10 前历史拍板补记完成后升为硬发现（升硬须改 `ledger_check.py` 并同批分发）。执行体＝`ledger_check.py`（python3 stdlib，解析 kg.json 决策节点的 scenario/reasoning/outcome 文本；`entities` 字段不落盘故不作键——这是「scenario 必含 slug」的由来）。账本路径：`--ledger <kg.json>` > `$SEMANTICA_KG_PATH` > `~/workdir/semantica/data/kg.json`，文件不存在整体跳过（他机零影响）；执行体缺失不豁免（exit 2，与检查[7] 同规）。
 
 ---
 

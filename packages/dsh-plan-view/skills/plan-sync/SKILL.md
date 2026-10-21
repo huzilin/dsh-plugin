@@ -42,7 +42,7 @@ This skill closes that loop. It is the fourth step of the lifecycle the plan vie
 
 6. **Recompute the ledgers this pass unblocked.** Flipping tickets to `resolved` changes what the ledgers mean: any entry carrying a `- 阻塞: <ticket ids>` field whose tickets are now all `resolved` must have its `- 状态:` rewritten to「可启动」, with a note naming the triggering ticket. **Both scopes** — the effort's own `.scratch/<effort>/ledger/` **and** the global `.plan/ledger/`. Skipping this leaves an entry that the next session reads as still blocked, and the plan view computes the stage live, so the page and the file would disagree. Entries with no `- 阻塞:` field are judged by hand against their「启动条件」— leave them alone.
 
-7. **Re-run the lint before committing.** Same script as step 1, after the last ticket write-back. A reconciliation pass that ends red introduced drift while writing — fix it in the same pass, then commit.
+7. **Re-run the lint before committing.** Same script as step 1, after the last ticket write-back. A reconciliation pass that ends red introduced drift while writing — fix it in the same pass, then commit. Check [11] now also asserts every closed approval of this effort has a semantica decision（scenario 含 effort slug）; a red there is a settlement that never reached the ledger — `record_decision` it in this pass and read it back to confirm, do not suppress it.
 
 8. **Commit the batch.** One commit for the reconciliation, listing the tickets touched and the direction each moved. Do not mix it with other work — the whole point is that this change is auditable on its own.
 

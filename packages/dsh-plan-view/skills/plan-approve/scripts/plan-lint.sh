@@ -10,7 +10,7 @@
 # 存量未迁移图仍按旧布局留在 .plan/。两个目录各跑一遍全量检查，发现数累计。
 # 票目录名 issues/（新）与 tickets/（存量）双认。
 #
-# 抓十类漂移（[7] terms 仅带 --terms 时执行）：
+# 抓十一类漂移（[7] terms 仅带 --terms 时执行；[11] ledger 账本文件缺失时跳过）：
 #   1. 同票双档：同一票 id 多处落点，且多于一份未标 superseded-by
 #      （map/readme 豁免；type: ledger 是台账登记簿不是票，2026-09-21 拍板；
 #      qa/ 下的缺陷/测例档不是票，整目录豁免）
@@ -74,6 +74,16 @@
 #      带该字段、落 .plan/approval/（路径即声明）。声明与落点不符报
 #      approval-misplaced，缺声明报 approval-scope。lint 不知场景，只验声明
 #      与落点一致；全局档带 effort: 字段同样报。
+#   11. 决策账本（ledger-missing，2026-10-21 拍板，起因＝fact-realtime 收口时
+#      发现该 effort 的 10-18 拍板与多项取舍均未入 semantica、且 AGENTS.md
+#      10-19 重构丢了「记」规则）：closed 审批档 ⇔ semantica 决策必须对得上。
+#      effort 归属档（图内 approval/ 或全局档经 effort:/archived: 归属）→
+#      账本须有含该 slug 的决策，缺即硬发现；无归属全局 closed 档 → 账本须含
+#      档名/主题键，缺报 ledger-missing-global **警告不计数**（存量 13 份历史
+#      拍板补记完成后升硬）。执行体 = 同目录 ledger_check.py（python3 stdlib，
+#      解析 kg.json）。账本路径：--ledger > $SEMANTICA_KG_PATH >
+#      ~/workdir/semantica/data/kg.json；文件不存在整体跳过（他机零影响）。
+#      规则正本 = plan-protocol §三「决策账本核验」条。
 #
 # 非治理区（遍历时整棵剪掉，与 mjs SKIP 一致）：.archive / node_modules /
 # assets / handoffs / ledger / 一切隐藏目录与隐藏文件。
@@ -81,9 +91,11 @@
 # run-qa-testcases 自检兜）。
 #
 # 只读，不改任何文件。用法：
-#   bash plan-lint.sh [--terms <词表> --terms-roots <dir,dir,...>] [<治理目录> ...]
+#   bash plan-lint.sh [--terms <词表> --terms-roots <dir,dir,...>] [--ledger <kg.json>] [<治理目录> ...]
 #   # 治理目录省略时自动找 ./.scratch ./.plan 或 ../ 同名；带 --terms 且找不到
 #   # 治理目录时跳过检查[1]-[6]、只跑检查[7]（无词表仓不受影响）
+#   # --ledger 省略时取 $SEMANTICA_KG_PATH，再回落 ~/workdir/semantica/data/kg.json；
+#   # 账本文件不存在则检查[11]整体跳过
 # 退出码：0=无发现，1=有发现，2=用法错误。
 #
 # 兼容 bash 3.2（macOS 自带版没有关联数组），只用 sort/awk/uniq 等通用工具。
@@ -94,9 +106,10 @@ set -uo pipefail
 # （实测 en_US.UTF-8 把 150 行收成 148），制造「同票双档」假阳性，故强制 C locale。
 export LC_ALL=C
 
-# 选项解析（--terms / --terms-roots；选项须在治理目录之前）
+# 选项解析（--terms / --terms-roots / --ledger；选项须在治理目录之前）
 TERMS_FILE=""
 TERMS_ROOTS=""
+LEDGER_FILE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --terms)
@@ -105,9 +118,12 @@ while [ $# -gt 0 ]; do
     --terms-roots)
       [ $# -ge 2 ] || { echo "用法错误: --terms-roots 需要目录清单（逗号分隔）" >&2; exit 2; }
       TERMS_ROOTS="$2"; shift 2 ;;
+    --ledger)
+      [ $# -ge 2 ] || { echo "用法错误: --ledger 需要 semantica kg.json 路径" >&2; exit 2; }
+      LEDGER_FILE="$2"; shift 2 ;;
     --*)
       echo "未知选项: $1" >&2
-      echo "用法: bash plan-lint.sh [--terms <词表> --terms-roots <dir,dir,...>] [<治理目录> ...]" >&2
+      echo "用法: bash plan-lint.sh [--terms <词表> --terms-roots <dir,dir,...>] [--ledger <kg.json>] [<治理目录> ...]" >&2
       exit 2 ;;
     *) break ;;
   esac
@@ -582,6 +598,40 @@ if [ -n "$TERMS_FILE" ]; then
     exit 2
   fi
   TOTAL_FINDINGS=$((TOTAL_FINDINGS + T_FINDINGS))
+fi
+
+# ── 11. 决策账本（closed 审批档 ⇔ semantica 决策；账本文件不存在整体跳过）────────
+# 执行体 = 同目录 ledger_check.py（python3 stdlib，解析 kg.json 决策节点文本）。
+# effort 归属档缺账本决策 = 硬发现；无归属全局档缺 = 警告不计数（存量补记后升硬）。
+# 规则正本 = plan-protocol §三「决策账本核验」条；2026-10-21 拍板。
+LEDGER_FILE="${LEDGER_FILE:-${SEMANTICA_KG_PATH:-$HOME/workdir/semantica/data/kg.json}}"
+if [ -n "$PLAN_DIRS" ]; then
+  echo
+  if [ ! -f "$LEDGER_FILE" ]; then
+    echo "[11] 决策账本：跳过（账本文件不存在：$LEDGER_FILE；设 SEMANTICA_KG_PATH 或传 --ledger）"
+  else
+    SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+    LCK="$SCRIPT_DIR/ledger_check.py"
+    if [ ! -f "$LCK" ]; then
+      echo "plan-lint: ✗ 检查[11]执行体缺失: $LCK（skill 安装不完整）" >&2
+      exit 2
+    fi
+    if ! command -v python3 >/dev/null 2>&1; then
+      echo "plan-lint: ✗ 检查[11]需要 python3（macOS 自带），当前环境不可用" >&2
+      exit 2
+    fi
+    SUMMARY=$(mktemp)
+    L_RC=0
+    python3 "$LCK" --ledger "$LEDGER_FILE" --dirs "$(echo "$PLAN_DIRS" | tr ' ' ',')" --summary-file "$SUMMARY" || L_RC=$?
+    L_FINDINGS=$(tr -dc '0-9' < "$SUMMARY" 2>/dev/null)
+    rm -f "$SUMMARY"
+    [ -z "$L_FINDINGS" ] && L_FINDINGS=0
+    if [ "$L_RC" -eq 2 ]; then
+      echo "plan-lint: ✗ 检查[11]用法/环境错误（见上）" >&2
+      exit 2
+    fi
+    TOTAL_FINDINGS=$((TOTAL_FINDINGS + L_FINDINGS))
+  fi
 fi
 
 if [ "$TOTAL_FINDINGS" -eq 0 ]; then

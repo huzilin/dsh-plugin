@@ -111,6 +111,9 @@ PLAN_LINT_SRC="$SKILLS_SRC/plan-approve/scripts/plan-lint.sh"
 # 票 13：检查[7] 执行体随 plan-lint.sh 同往——注入副本按自身目录解析
 # terms_check.py，缺了它带 --terms 的调用会 exit 2「执行体缺失」。
 PLAN_TERMS_SRC="$SKILLS_SRC/plan-approve/scripts/terms_check.py"
+# 2026-10-21 拍板：检查[11] 决策账本执行体 ledger_check.py 同往——缺了它检查[11]
+# 会 exit 2「执行体缺失」（账本文件不存在时才整体跳过，执行体缺失不豁免）。
+PLAN_LEDGER_SRC="$SKILLS_SRC/plan-approve/scripts/ledger_check.py"
 for skill_id in mp-plan-approve mp-plan-sync mp-diagnosing-bugs run-qa-testcases mp-implement mp-implement-spec plan-loop; do
   if [ -d "$SKILLS_DST/$skill_id" ] && [ -f "$PLAN_LINT_SRC" ]; then
     mkdir -p "$SKILLS_DST/$skill_id/scripts"
@@ -120,7 +123,11 @@ for skill_id in mp-plan-approve mp-plan-sync mp-diagnosing-bugs run-qa-testcases
       cp "$PLAN_TERMS_SRC" "$SKILLS_DST/$skill_id/scripts/terms_check.py"
       chmod a+rX "$SKILLS_DST/$skill_id/scripts/terms_check.py"
     fi
-    echo "Injected: plan-lint.sh + terms_check.py -> $SKILLS_DST/$skill_id/scripts/"
+    if [ -f "$PLAN_LEDGER_SRC" ]; then
+      cp "$PLAN_LEDGER_SRC" "$SKILLS_DST/$skill_id/scripts/ledger_check.py"
+      chmod a+rX "$SKILLS_DST/$skill_id/scripts/ledger_check.py"
+    fi
+    echo "Injected: plan-lint.sh + terms_check.py + ledger_check.py -> $SKILLS_DST/$skill_id/scripts/"
   fi
 done
 
@@ -152,8 +159,12 @@ for skill_id in mp-plan-approve mp-plan-sync mp-diagnosing-bugs run-qa-testcases
     echo "Error: $SKILLS_DST/$skill_id/scripts/terms_check.py missing after install" >&2
     exit 1
   fi
+  if [ -f "$PLAN_LEDGER_SRC" ] && [ ! -f "$SKILLS_DST/$skill_id/scripts/ledger_check.py" ]; then
+    echo "Error: $SKILLS_DST/$skill_id/scripts/ledger_check.py missing after install" >&2
+    exit 1
+  fi
 done
-echo "Self-check: plan-lint.sh (+terms_check.py) present in mp-plan-approve, mp-plan-sync, mp-diagnosing-bugs, run-qa-testcases, plan-loop, mp-implement, mp-implement-spec."
+echo "Self-check: plan-lint.sh (+terms_check.py +ledger_check.py) present in mp-plan-approve, mp-plan-sync, mp-diagnosing-bugs, run-qa-testcases, plan-loop, mp-implement, mp-implement-spec."
 
 # 必装 skill 自检：implement / implement-spec / to-spec 已从 .optional/ 移入主
 # 循环，属「后续 install 必须安装」——缺任一即安装失败（不再是可选的播种项）。
