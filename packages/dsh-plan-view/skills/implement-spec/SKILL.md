@@ -22,7 +22,7 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 2. **(required) Check the spec is live before implementing it.** A spec (under `.scratch/<slug>/spec.md` — the only legal effort location) is a **one-shot document** — it is voided only when its effort is archived（effort 票尽 ≠ effort 关闭；a live spec stays valid across ticket waves and is the sole change bus until archive）. Implementing a spec that has already been superseded or archived means building the *old* decision, which is the single most expensive failure this flow has. Before any implementation work:
 
-   - **Look for a supersession notice**: a `superseded-by:` field or an equivalently worded statement in the spec, or in a doc that points at it.
+   - **Look for a void/作废 statement**: an equivalently worded statement in the spec, or in a doc that points at it（spec 本身不设作废标记）.
    - **Check whether it is already archived** (e.g. under `.archive/`).
    - **If either holds**: stop and read the current long-lived authority first — the architecture charter, the domain doc, or the requirements doc that the spec's disposition lines point to. Record on the ticket: **`已核新正本：<path>`**.
    - **If the spec is live**: say so and proceed. Do not skip this silently — a stated check is what makes the next reader able to trust the ticket.

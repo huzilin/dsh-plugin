@@ -63,14 +63,13 @@ The header is what makes an approval document findable and trackable later. Five
 | `status` | Means |
 |:--|:--|
 | `pending` | Genuinely still waiting on the human. |
-| `closed` | Every item decided; downstream work（spec / tickets）is tracked by its own artifacts — spec by the to-spec pass, tickets by ticket files. |
-| `superseded-by:<path>` | A later decision replaced this document's content. Name the replacement. |
+| `closed` | Every item decided; downstream work（spec / tickets）is tracked by its own artifacts — spec by the to-spec pass, tickets by ticket files. **A document replaced by a later decision is also `closed`**, with one body line at the top naming the replacement（单据编号或路径）— no separate state value exists for it. |
 | `active` | Not a decision document — a spec, map, or plan still in use. |
 | `abandoned` | No longer relevant; nothing replaced it. |
 
 **A ruling that calls for work is recorded in the per-item disposition record, right then — not ticketed, and not tracked by any checklist**（清单回填不做；域写入归 grill 会话 inline）. When the human's ruling is *"do X"*, the ruling record names what it settles into; domain writing happens inline in the same conversation（词汇/ADR），and tickets are cut later by the plan-loop「决策已定案但工单未拆」action row or an implement session — **always through the `to-tickets` skill**（格式独占：one file per ticket at `.scratch/<effort>/issues/<id>-<slug>.md`, frontmatter `type` ＋ 正文 `**Status:**` / `**Blocked by:**`; never a hand-written or combined `issues.md` — shape and vocabulary owned by plan-protocol and `to-tickets`）. **The archive mark has two flip points**: ① **at settlement**, when every conclusion is already absorbed in-conversation（词汇/ADR inline 写就、无 spec/票 项）→ `archived: absorbed→CONTEXT.md#词条 ／ ADR-NNNN`; ② **at to-spec completion**, when a spec follows → the to-spec pass writes `archived: <spec 落点>`. Unmarked approvals are not linted at all；漏 to-spec 的提醒归 plan-loop Brief。
 
-**Never leave a document at `pending` when its items are gone.** A document whose decisions were all overtaken, still reading `pending`, tells the next session there is work waiting that does not exist. When a later decision supersedes a document, update it in the same pass — set `superseded-by:<path>` and mark the affected section in the body with three things: what replaced it, when, and what the document is still good for.
+**Never leave a document at `pending` when its items are gone.** A document whose decisions were all overtaken, still reading `pending`, tells the next session there is work waiting that does not exist. When a later decision supersedes a document, update it in the same pass — set `closed`, add the one-line承接 note at the body head naming the replacement, and mark the affected section in the body with three things: what replaced it, when, and what the document is still good for.
 
 The same rule covers the body. A section whose items have all been decided gets a stale-marker at its head pointing at the live document, rather than being silently left to read as current.
 

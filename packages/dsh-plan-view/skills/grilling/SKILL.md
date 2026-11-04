@@ -41,6 +41,6 @@ Then, per round:
 2. **Tell the user the path**, and what the document is about, in one line. Open it in the sidebar if you can.
 3. **Wait.** They read the detail there, and may ask you things before answering.
 4. **Record each ruling as it lands** — quote their words verbatim, mark the item settled with the date. The document is the record; a ruling that lives only in the chat is lost when the session ends.
-5. **When every item in the document is settled**, set its status to `closed` (or `superseded-by:<path>` if a later decision replaced it). Never leave a document at `pending` once its items are gone — that is a lie the next session will believe.
+5. **When every item in the document is settled**, set its status to `closed`（if a later decision replaced its content, still `closed` — add one body line at the top naming the replacement）. Never leave a document at `pending` once its items are gone — that is a lie the next session will believe.
 
 The frontier still governs *which* questions you ask, and they are still numbered with your recommended answer. What changes is only where they are put: in the document, with the chat pointing at it.

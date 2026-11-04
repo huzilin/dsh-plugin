@@ -11,7 +11,7 @@
 # 票目录名 issues/（新）与 tickets/（存量）双认。
 #
 # 抓十一类漂移（[7] terms 仅带 --terms 时执行；[11] ledger 账本文件缺失时跳过）：
-#   1. 同票双档：同一票 id 多处落点，且多于一份未标 superseded-by
+#   1. 同票双档：同一票 id 多处落点（2026-11-04 起不再认取代标记豁免）
 #      （map/readme 豁免；type: ledger 是台账登记簿不是票，2026-09-21 拍板；
 #      qa/ 下的缺陷/测例档不是票，整目录豁免）
 #   2. 目录有票缺 map：路径上没有 map.md 且没有 spec.md → 整个目录不被 plan 视图
@@ -36,12 +36,10 @@
 #      type 不在上表的文件按说明/杂项解析、不查（研究型票 status 暂不设门，
 #      留观察）。impl 已于 2026-09-27 废弃（存量已于 2026-09-29 全 workdir 回扫
 #      清零，plan-lint-gate 票 07）；再遇即真漂移，本脚本不作拦截。
-#   5. 取代登记（2026-10-04 E' 拍板取代旧判据）：spec 带 superseded-by 注记 ⇒
-#      该 effort 不得存在未终态票（premature-supersede——spec 中途退役使续批
-#      决策失去收纳点，novel 2026-10-03 事故病灶）。spec 退役只发生在 effort
-#      归档（G4 前置判据④，plan-archive 执行）；旧判据「effort 票尽 ⇒ spec
-#      必标 superseded-by」（2026-09-28 Q1=A/Q2=A）就此取代——票尽时 spec
-#      合法存活，续批口径回写 spec 走销号分流；销号清单机械校验待立项
+#   5. 已退役（2026-11-04 拍板）：原「spec 带 superseded-by 注记 ⇒ effort 不得有
+#      未终态票」检查（premature-supersede）随取代类状态写法一并退役——spec
+#      无作废标记，退役只发生在 effort 归档（G4 前置判据④，plan-archive 执行
+#      时核销号清单）；编号保留以免后续编号错位；销号清单机械校验待立项
 #   6. .plan 根层白名单：.plan/ 只放全局件封闭三件套（approval/ 审批档 + qa/ +
 #      ledger/，定义正本 = plan-protocol §三「全局件」条，2026-09-29 拍板；
 #      审批成员 2026-09-30 收拢拍板由根层散放改为 approval/ 目录）；
@@ -232,7 +230,7 @@ for PD in $PLAN_DIRS; do
   echo
 
   # ── 1. 同票双档 ────────────────────────────────────────────────────────────
-  echo "[1] 同票双档（同一票 id 多处落点，且多于一份未标 superseded-by）"
+  echo "[1] 同票双档（同一票 id 多处落点）"
   # map/readme/spec 每图一份天然同名豁免（大小写不敏感）；type: ledger 是登记簿
   # 不是票；qa/ 目录是缺陷/测例档不是票，整目录豁免
   awk -F'\t' '{l=tolower($2); if (l!="map" && l!="readme" && l!="spec" && $5!="ledger" && $1 !~ /\/qa$/) print $2"\t"$3"\t"$6}' \
@@ -245,13 +243,9 @@ for PD in $PLAN_DIRS; do
       awk -F'\t' -v b="$id" '$1==b{print $2"\t"$3}' "$TMP/ids.tsv" > "$TMP/g.tsv"
       first=$(cut -f1 "$TMP/g.tsv" | head -1)
       n=$(wc -l < "$TMP/g.tsv" | tr -d ' ')
-      nstray=0
-      while IFS=$'\t' read -r p st; do
-        case "$st" in superseded-by*) ;; *) nstray=$((nstray + 1)) ;; esac
-      done < "$TMP/g.tsv"
-      if [ "$nstray" -gt 1 ]; then
+      if [ "$n" -gt 1 ]; then
         dupe=$((dupe + 1))
-        note "✗ $first: duplicate-ticket — 票 id「${id}」有 $n 处落点，其中 $nstray 处未标 superseded-by："
+        note "✗ $first: duplicate-ticket — 票 id「${id}」有 $n 处落点（2026-11-04 起不再认取代标记豁免）："
         cut -f1 "$TMP/g.tsv" | while IFS= read -r p; do note "      $p"; done
       fi
     done < "$TMP/dupes.txt"
@@ -304,16 +298,20 @@ for PD in $PLAN_DIRS; do
       head="${st%%:*}"
       case "$head" in
         pending|closed|active|abandoned) : ;;
-        *)
-          case "$st" in
-            superseded-by*) : ;;
-            *) note "✗ $f: status-header — approval status「${st}」不在词表（pending/closed/superseded-by:<path>/active/abandoned）"; bad=$((bad + 1)) ;;
-          esac ;;
+        superseded-by)
+          # 存量兼容（2026-11-04 拍板退役该写法）：< 2026-11-04 的历史档只警告
+          # 不计数（历史不回改）；同日及以后新写即漂移，按错误报出。
+          if [ -z "$(fm_field "$f" date)" ] || [ "$(fm_field "$f" date)" \< "2026-11-04" ]; then
+            note "⚠ $f: legacy-status — approval status 旧写法「${st}」已退役；存量不回改，本档下次改动时迁「closed」＋ 正文承接注记"
+          else
+            note "✗ $f: status-header — approval status「${st}」不在词表（pending/closed/active/abandoned；结论被后档取代＝closed ＋ 正文承接注记）"; bad=$((bad + 1))
+          fi ;;
+        *) note "✗ $f: status-header — approval status「${st}」不在词表（pending/closed/active/abandoned；结论被后档取代＝closed ＋ 正文承接注记）"; bad=$((bad + 1)) ;;
       esac
     fi
     if [ "$lcty" = "qa-defect" ]; then
-      # 缺陷档：2026-10-02 拍板 Q11「按正文，单写」——frontmatter 取消 status
-      # （superseded-by: 为可选保留字段），状态只由正文 `- 状态:` 行承载。
+      # 缺陷档：2026-10-02 拍板 Q11「按正文，单写」——frontmatter 取消 status，
+      # 状态只由正文 `- 状态:` 行承载；不设承接字段（2026-11-04 拍板）。
       for k in type date origin; do
         v=$(fm_field "$f" "$k")
         if [ -z "$v" ]; then
@@ -382,49 +380,13 @@ for PD in $PLAN_DIRS; do
   findings=$((findings + bad4))
   echo
 
-  # ── 5. 取代登记 ────────────────────────────────────────────────────────────
-  echo "[5] 取代登记（spec 带 superseded-by ⇒ effort 不得有未终态票；票尽不再触发必标）"
-  # 判据正本 = 2026-10-04 拍板 E'（spec＝effort 归档前变更总线；审批档
-  # .plan/approval/待拍板-文档sweep范围起草侧漏圈-20261003.md §七）：spec 退役
-  # 只发生在 effort 归档（G4 前置判据④，plan-archive 执行时核销号清单）；
-  # 旧判据「effort 票全 resolved ⇒ spec 必带 superseded-by」（2026-09-28
-  # Q1=A/Q2=A）就此取代——票尽时 spec 合法存活，续批拍板/缺陷口径回写 spec
-  # 走销号分流。本检查反向守门：spec 已标 superseded-by 而 effort 仍有
-  # open/claimed 票 = spec 中途退役（novel 2026-10-03 事故病灶：spec 死后
-  # 十票无收纳点，sweep 清单漏圈权威文档），报 premature-supersede。
-  # 标记检索面同旧判据：正文 `**Status:**` 或头部 10 行内 `superseded-by:`
-  # （覆盖无头 spec 首行 HTML 注释形态），埋正文深处不算。
-  # 销号清单全清的机械校验为加法项，待立项票。
-  nviol=0
-  while IFS=$'\t' read -r d id f hh ty st; do
-    [ "$id" = "spec" ] || continue
-    [ "$d" = "$PD" ] && continue          # 根层散件 spec 不属任何 effort
-    found=0
-    for tdir in tickets issues; do
-      [ -d "$d/$tdir" ] && found=1
-    done
-    [ "$found" -eq 1 ] || continue
-    marked=0
-    case "$(fm_field "$f" status)" in
-      superseded-by*) marked=1 ;;
-    esac
-    if [ "$marked" -eq 0 ] && head -10 "$f" | grep -q 'superseded-by' 2>/dev/null; then marked=1; fi
-    [ "$marked" -eq 1 ] || continue
-    nopen=0
-    while IFS=$'\t' read -r td tid tf tth tty tst tbby; do
-      case "$td" in "$d/tickets"|"$d/issues") ;; *) continue ;; esac
-      case "$tst" in
-        resolved|resolved\ *|out_of_scope) : ;;
-        *) nopen=$((nopen + 1)) ;;
-      esac
-    done < "$TMP/meta.tsv"
-    if [ "$nopen" -gt 0 ]; then
-      note "✗ $f: premature-supersede — spec.md 已带 superseded-by 注记，但该 effort 仍有 $nopen 张未终态票（2026-10-04 E' 拍板：spec 为归档前变更总线，中途退役使续批决策失去收纳点）；撤销注记或先收口票"
-      nviol=$((nviol + 1))
-    fi
-  done < "$TMP/meta.tsv"
-  [ "$nviol" -eq 0 ] && note "✓ 无"
-  findings=$((findings + nviol))
+  # ── 5. 已退役 ──────────────────────────────────────────────────────────────
+  # 2026-11-04 拍板：取代类状态写法退役。spec 不再设作废标记，退役只发生在
+  # effort 归档（G4 前置判据④，plan-archive 执行时核销号清单）；原
+  # premature-supersede 检查（spec 标 superseded-by 却有未终态票）随之退役。
+  # 编号保留，避免 [6]..[11] 错位与既有引用悬空。
+  echo "[5] 已退役（2026-11-04 拍板：spec 无作废标记，退役只发生在归档）"
+  note "✓ 无（本检查已退役）"
   echo
 
   # ── 6. .plan 根层白名单 ───────────────────────────────────────────────────

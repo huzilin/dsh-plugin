@@ -72,7 +72,7 @@ origin: <readability-rescue / proactive / review / retrospective>
 
 - `type` 固定 `qa-defect`（plan-protocol `type` 取值约定已登记）；
 - **状态只在正文 `- 状态:` 行单写**：frontmatter **不再有 `status`**——同一个问题不留两个载体，防止两处各说一套；
-- **`superseded-by:` 是可选保留字段**（frontmatter）：缺陷档被后续文档取代时写 `superseded-by: <path>`。它答的是「**文档被谁取代**」，与正文 `- 状态:` 答的「**缺陷修到哪了**」不是同一问题，故不构成双写；
+- **不设承接字段**：缺陷档被后续文档/口径取代时，仍按正文 `- 状态:` 收敛（`已关闭`），并在正文注一句承接对象；不在 frontmatter 增设字段；
 - `cases.md` 与 `test.md` **不加头**，不被 plan 视图识别（插件 qa 组按 `type: qa-defect` 白名单收文件）。
 
 ### 正文契约（插件解析依赖，字段行不得改形）

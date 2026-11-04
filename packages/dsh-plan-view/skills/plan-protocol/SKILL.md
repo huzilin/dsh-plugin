@@ -136,6 +136,12 @@ to-qa-testcases → run-qa-testcases ──全绿──→ 票写 qa_accepted �
   - **需求文档**：`type: requirements`；落点 `docs/requirements/<effort>-<主题>.md`；**文件名必须含 effort slug**（＝`.scratch/<slug>/` 目录名，故需求文档与 effort **同名可检索**）。承载**用户故事／Problem／Solution／验收与测法／范围外**。同一 effort 可按主题拆多份，但**每份都带 effort slug**。
   - **横／纵判据（决定写 `arch` 还是领域文档）**：内容回答「**系统各部分怎么相连**」→ **横向** → `arch`；回答「**本域内部怎么定义／怎么算**」→ **垂直** → **领域文档**。同一节常横纵兼有，**故一个归宿可指向多处**；**DDL 归领域文档**（数据模型是领域模型的一部分）。
   - **长期权威自指（修正现状反置）**：**长期文档自身即权威**（它是现行事实），**不得把 `spec` 声明为「真相源」**——spec 一作废，该权威依据即悬空。对 spec 的指针**改称「决策来源」**（记「为什么这么定」；spec 归档后指针指向归档路径）。
+- **`CONTEXT.md` 词汇表（glossary · 形态与优先级，2026-11-04 拍板）**：`CONTEXT.md` 是**纯词汇表**（知识层）——只收**本域特有概念** ＋ 一至两句定义，**不收实现细节**、不收通用编程概念；落点＝单上下文仓根 `CONTEXT.md`／多上下文仓 `CONTEXT-MAP.md` 指向各份。二态自维护、免 `archived:` 标（生命周期见 §四 G1）；**本条只补形态与优先级**：
+  - **优先级（谁覆盖谁）**：**词条模板正本仍归 `mp-domain-modeling` 的 `CONTEXT-FORMAT.md`**（`## Language` 节、`**术语**：` ＋ 换行定义、`_Avoid_` 紧随词条），本协议**不改其模板**；**在 plan 生态仓内，「形态一致性／定义与真源列纪律／别名归属／裁决口径」四点以本条为准**——与之冲突时按本条执行。**§四 G1「二态自维护」只定生命周期，不构成形态授权**——不得以「对齐 G1」为由改词条形态、或把别名/废弃拆成无归属散清单。本条不改变本协议对其他格式正本的既有引用关系（`TRACKER-MARKDOWN.md` 等仍按原条款）。
+  - **形态二选一、整档一致**：①**词条式（默认）**——按 CONTEXT-FORMAT 原样；②**三列表格（真源列变体）**——`| 术语 | 定义 | 真源 |`，仅当该域已有多份权威文档、需要逐词指路时采用。**同一份 `CONTEXT.md` 不得词条式与表格混排**（既有档改造按整档迁移，不逐节混搭）。
+  - **列纪律**：**定义列只放纯定义**——一至两句、答「是什么」不答「怎么做」，不写实现步骤、代码路径、字段赋值、变更史或拍板日期。术语本身＝代码标识（状态名、枚举值、字段名）时**术语名可用反引号**，**不得把标识符写进定义正文当解释**。**真源列只放长期权威指针**——`docs/architecture.md §X`、领域文档、`docs/requirements/<effort>-<主题>.md`、`docs/adr/NNNN`；**禁指过程物**（`.plan/`、`.scratch/`、spec、票、审批档、`.archive/`——过程物随轮归档，指针必断，§四 R2）。**代码路径仅当术语本身＝代码枚举/常量时可作补充真源**，不得作唯一真源。
+  - **`_Avoid_` 等价物逐词可追溯**：词条式＝每条自带 `_Avoid_:` 行（无别名写 `_Avoid_: —`，不留空）；表格形态＝独立「别名／废弃」小节，**每行必须注明归属的规范词**（`- 账单 → 发票 Invoice（弃用）`），**禁止**只列词不给归属的散清单。
+  - **裁决口径**：①模板细节（小标题、`_Avoid_` 行样式）按 CONTEXT-FORMAT，**形态／真源／别名归属按本条**；②与域权威文档冲突时**以域权威为准、回改词汇表**（词汇表只是索引，不承载实现权威）；③**plan-lint 不检查词汇表形态**——语义判定不可机械化，归会话纪律。
 - **`spec` 生命周期与归宿行**：`spec.md` 是**一次性实施文档**兼 **effort 归档前的变更总线**，**随 effort 生命周期**——落点 `.scratch/<feature-slug>/spec.md`。
   - **关闭 effort（＝随轮归档，G4）后，spec 整体作废并归档**；作废前必须先把内容按**五类归宿**分流出去。**effort 票尽 ≠ effort 关闭**：票全终态时 spec 合法存活，后续续批拍板/缺陷口径回写 spec；
   - **五类归宿**：①测试决策（接缝／门禁／为什么这么测）→ **需求文档**（附「验收与测法」节）；②Out of Scope → **需求文档**（附「范围外」节）；③实现细节 → **docs**（横向→`arch`／垂直→领域文档）；④数据底座 DDL → **领域文档**；⑤开放项回填记录等过程物 → **归档**（`.archive/`）；
@@ -144,7 +150,7 @@ to-qa-testcases → run-qa-testcases ──全绿──→ 票写 qa_accepted �
     > **归宿（<YYYY-MM-DD>）**：→ arch §7.5 ＋ docs/<file> §3
     ```
   - **「更新完成」＝ spec 每节都有归宿行，且指向的目标确实存在。** 语义判断仍要做一次（不可免），但**完成与否由此可机械判定**，且**它同时就是「spec 可否作废」的凭据**——归宿行齐全 ⇒ 可作废；缺失 ⇒ 不可作废；
-  - **取代登记（plan-lint 校验[5]）**：spec 标 `superseded-by:` 的合法时点＝**effort 归档（G4 前置判据④）**；提前标注而 effort 仍有未终态票＝**中途退役**，plan-lint 报 `premature-supersede`。注记写法：**无头 spec**（正本形态）写**首行 HTML 注释** `<!-- superseded-by: <归宿> -->`；有头文档写**正文首部 `**Status:** superseded-by:<归宿>`**（首选）或**头部 10 行内**引用块。**取代声明必须头部机械可检索**，埋正文深处不算；正文「提及」他人被取代不算自身已标。销号清单全清的机械校验为加法项待立项；
+  - **退役时点（无作废标记，2026-11-04 拍板）**：spec **退役只发生在 effort 归档**（G4 前置判据④）——凭据＝每节归宿行齐全且目标存在 ＋ 销号清单全清 ＋ 随轮 `git mv` 进 `.archive/rounds/<round-id>/`。**不设作废标记**（原「取代类状态行」写法已退役，plan-lint 检查[5] 随之退役）——搬进归档即失去 live 身份；effort 未归档期间 spec 合法存活，续批口径回写 spec 走销号分流，**不做「提前宣告作废」**（提前宣告会让续批决策失去收纳点）。销号清单全清的机械校验为加法项待立项；
   - **时点**：docs 更新钉在「**变更落 spec 那一刻**」——spec 定稿（`to-spec` 现有动作）与后续每次续批变更（销号分流）都当场 apply，**不等到「关闭 effort 后」**（那时上下文已散）。
   - **变更总线与销号清单**：effort 未关闭期间，**一切口径变更（续批拍板/缺陷修复方案）先改 spec 相应节（或追加续批节），再当场分流权威文档**——不得直改权威文档绕过 spec（变更入口单一化）。分流动作走**销号清单**：spec 附「分流清单」（节×归宿目标逐行列出），逐项适配、逐项销（形态对齐拍板档影响域清单销号）；清单全清＝spec 可退役凭据（归宿行机制的 checklist 化）。执行归属：`plan-approve` 结算涉架构/领域事实变更时，末步改 spec 并销号。
 - **文档头三字段 ＋ 正文状态行**：
@@ -152,13 +158,12 @@ to-qa-testcases → run-qa-testcases ──全绿──→ 票写 qa_accepted �
   - **状态写正文首部的固定行**：`**Status:** <值>`（票/审批档等）。为什么在正文——状态是读者打开文件第一眼要找的东西，且同一份文档不该让「值」和「载体的形态」分居两处。
   - `origin`：产生原因（`readability-rescue` / `proactive` / `review` / `retrospective`）。
   - **`archived:` 归档标记仍写 frontmatter**（它是「已归档」这一事实的机器可检索标记，与状态机无关，见 §四「归档标识」）。
-  - **审批档 `status` 五态**：`pending` / `closed` / `superseded-by:<path>` / `active` / `abandoned`，写正文 `**Status:**` 行。**禁止「待拍项已作废却仍留 pending」**。
-  - **`superseded-by:<path>` 是路径值**，必须写在**正文首部 10 行内**（机械可检索），埋正文深处不算。
+  - **审批档 `status` 四态**：`pending` / `closed` / `active` / `abandoned`，写正文 `**Status:**` 行。**禁止「待拍项已作废却仍留 pending」**。
+  - **结论被后续单据取代**：状态同样写 `closed`，并在**正文首部**加一句承接注记「本档结论已由 <单据编号/路径> 承接」——**不设状态值、不设字段**（2026-11-04 拍板：取代类状态写法退役；承接对象用单据编号或路径自然语言指称）。**存量档不回改**：`date` 早于 2026-11-04 的历史审批档保留旧值，plan-lint 只报 `legacy-status` 警告不计数；该档**下一次被改动时**顺手迁 `closed` ＋ 承接注记（懒迁移，不做全仓回扫）。
 - **无头文档**：**spec.md 是无头文档**——`to-spec` 的产出模板自 `## Problem Statement` 起，无 frontmatter、无 H1、无状态行；该形态为上游既定模板行为，**不改模板、不补头**。「frontmatter `type`/`date`/`origin` ＋ 正文 `**Status:**`」三字段头**对本类不适用**。
-  - **标记一律用头部注释**：无头文档的**任何头部标记**（`archived:` / `superseded-by:`）**不用 frontmatter，改写在文件首行的 HTML 注释**——格式 `<!-- <键>: <值> -->`，如 `<!-- superseded-by: docs/architecture.md -->`、`<!-- archived: <round-id> -->`。**位置在首行**（正文第一行之前），保证任何 agent 直读第一眼可见、机器可 grep；埋正文深处不算。
+  - **标记一律用头部注释**：无头文档的**任何头部标记**（`archived:`）**不用 frontmatter，改写在文件首行的 HTML 注释**——格式 `<!-- <键>: <值> -->`，如 `<!-- archived: <round-id> -->`。**位置在首行**（正文第一行之前），保证任何 agent 直读第一眼可见、机器可 grep；埋正文深处不算。
   - **为什么用注释而非补头**：spec 是**一次性过程物**（effort 关闭即作废归档），不是长期权威；给它补 frontmatter 会把「过程物」伪装成「有状态头的正式单据」，与「spec 不承担权威」的既有口径相悖。注释是「顺带标一笔」的形态，与它的生命周期地位相符。
   - **凡无头文档的判定**：首行不是 `---` 的治理文档即无头类；其状态/标记**只读注释行与正文**，不读 frontmatter（本就没有）。
-  - **`superseded-by:` 的机械检索**：无头 spec 的取代声明**同时认**首行注释与**正文首部 10 行内**（两个位置任一命中即算），与有头文档同规，埋深处不算。
 - **审批文档归属（两级）**：**grill-with-doc / wayfinder 生成**的审批档落**所属 effort** 的 `.scratch/<effort-slug>/approval/待拍板-<slug>-<date>.md`（独立 `approval/` 目录——随图归组展示、随 effort 归档）；**全局性审批**（跨图 / 无 effort 归属，如治理类拍板）落 **`.plan/approval/`**（独立同名子目录，与 effort 内 `approval/` 同形；全局件之一，见「全局件」条）。**落点参数化与声明契约**：to-approval 调用必传 `<effort-slug | global>`（人工无参时问归属，不静默推断——`disable-model-invocation` 防自发不防明文，plan-loop / 子代理等明文调用同规）；图内档 frontmatter 加 `effort: <slug>` 声明、全局档不带（路径即声明），plan-lint 检查[10] `approval-scope` 机械校验声明与落点一致；plan-loop 收口裁决单**默认落 `.plan/approval/`**（跨图收口产物、全局件）。挂账恢复转票进某图时，其关联拍板**随迁同图**（与挂账「恢复口径」联动，见挂账台账条）。根层 `待拍板-*`/`已拍板-*` 前缀形状仅存量兼容读取（plan-lint 检查[9] 对根层报违例驱动迁移），旧布局 `.plan/<effort>/待拍板-*` 不再有（视图对 `.plan` 关 effort 扫描后此类档入全局 approval/ 组）。
 - **effort 标志**：`.scratch/` 下目录里有 `map.md` 才被当作 effort 加载；没有 `map.md` 的 `issues/` 目录不被读取（map.md = 文件、effort = 目录、判据 = 目录含 map.md）。**扩展判据**：目录无 `map.md` 但含 `spec.md` = **spec-only 实施图**，同被视图加载（to-spec/to-tickets 直出的 effort，无路线 Destination，工单/审批子页照常）；视图加载与 plan-lint 检查[2] 的判据同步为「含 map.md **或** spec.md」，且**只在 `.scratch/`（与归档轮目录）生效**——`.plan/` 下不加载任何 effort，细则见「全局件」条。
 - **非治理目录**：一次性交接 / 审计产物落 `.tmp/handoffs/`、`.tmp/audits/`——不属 plan 生态，视图不加载、`plan-lint` 不扫（`.tmp/` 在仓根，本就在两个治理目录之外）；存量 `.plan/handoffs/`（历史轮快照）只读兼容，plan-lint 豁免（不查缺 map / 文档头 / 同票双档）。
@@ -174,19 +179,19 @@ to-qa-testcases → run-qa-testcases ──全绿──→ 票写 qa_accepted �
     | type | 载体 | 词表 | 回答的问题 |
     |:--|:--|:--|:--|
     | `task` / `research` / `prototype` / `grilling` | 正文 `**Status:**` | `open` / `claimed` / `resolved` ＋派生 `out_of_scope` | 这张**票**走到哪了 |
-    | `approval` | 正文 `**Status:**` | `pending` / `closed` / `superseded-by:<path>` / `active` / `abandoned` | 这个**提问**结案了吗 |
+    | `approval` | 正文 `**Status:**` | `pending` / `closed` / `active` / `abandoned` | 这个**提问**结案了吗 |
     | `ledger` | 正文 `- 状态:` | `在挂` / `已销` / `已转票` | 这笔**债**还了吗、转移到哪了 |
     | `qa-defect` | 正文 `- 状态:` | `待修复` / `已确认` / `修复中` / `待复测` / `已关闭` / `挂起` | 这个**缺陷**修好并复测通过了吗 |
 
     **载体已统一到正文行**；**词表仍互不套用**（四类各答各的问题）。
 
-  - **不得统一**：`approval` 的 `closed` 不可改写为 `resolved`——它会抹掉 `superseded-by`（被取代）与 `abandoned`（不问了）的区分，而这两个态正是「防止已作废的待拍项滞留」的依据；`ledger` 的「已转票」不可改写为 `resolved`——**「债务已还清」与「债务转移给他处」是两件不同的事**，混同即账目错误。
+  - **不得统一**：`approval` 的 `closed` 不可改写为 `resolved`——`closed`（结论已定）与 `abandoned`（不问了）的区分是「防止已作废的待拍项滞留」的依据；**结论被后档取代**不另立状态值（取代类状态已退役），归 `closed` ＋ 正文承接注记（见「文档头三字段」条）；`ledger` 的「已转票」不可改写为 `resolved`——**「债务已还清」与「债务转移给他处」是两件不同的事**，混同即账目错误。
   - **正文状态行是解析契约**：`ledger` / `qa-defect` 的状态写在**正文固定字段行**，是插件台账页／缺陷页与 agent 扫描的解析契约，**不得改形**（见「挂账台账」「缺陷条目」两条）。
   - **判据**：**同一坐标系才可统一**——`task` 与三个推演票型同属「票」，故共用一套票态（三值）；其余三类各答各的问题，**跨坐标系套用词表即语义塌陷**。
   - **缺陷/台账的正文行是「状态机制判据」的明文例外**：它们的值**内容推不出来**（是人工推进的路由事实），按判据本该进 header，但**插件解析契约优先**——**不得以判据为由把它们的字段行改形或搬进 frontmatter**。
   - **收口口径**：票态**只有本条一处定义**（README 模板等处的复述须与本节一致）。
 - **`type` 取值约定**：`task`（落地工单）、`approval`（待拍板）、`research` / `prototype` / `grilling`（推演地图节点）、`ledger`（挂账台账）、`qa-defect`（QA 缺陷条目）。**这份清单即 `type` 的唯一合法词表**——`impl` **不在其中**（不支持该类型，见「图二型」条）。`type` 值不在上表的文件按说明/杂项解析，不作单据校验对象。完全无 `type` 也无状态行的文件归「说明 / 杂项」类；无 `type` 但有状态行（正文 `**Status:**`，或存量 frontmatter `status:`）的存量手写票按其状态归工单（兼容形态，新写票一律带 `type` ＋ 正文 `**Status:**`）。
-- **缺陷条目**（`type: qa-defect`，**一缺陷一文件**）：图内 `.scratch/<effort>/qa/DEF-<effort-slug>-NN-<slug>.md`（编号全局唯一 `DEF-<effort-slug>-NN`；存量 `DEF-NN` 短号等价兼容），frontmatter 仅 `type: qa-defect` ＋ `date`/`origin`（**无状态字段**——状态按正文 `- 状态:` 行单写；`superseded-by:` 为可选保留字段），正文 `# DEF-NN 标题` + 固定字段行 `- 严重度:`、`- 类型:`（rd/fe/arch/docs）、`- Assignee:`、`- 状态:`（待修复/已确认/修复中/待复测/已关闭/挂起，取首词匹配、允许附注）、`- 关联用例:`、`- 发现源:`、`- 测试设计缺口:`，其后 A~E 五节（E 节最小复现入口必填——骨架正本见 run-qa-testcases `references/qa-records-skeleton.md`）。
+- **缺陷条目**（`type: qa-defect`，**一缺陷一文件**）：图内 `.scratch/<effort>/qa/DEF-<effort-slug>-NN-<slug>.md`（编号全局唯一 `DEF-<effort-slug>-NN`；存量 `DEF-NN` 短号等价兼容），frontmatter 仅 `type: qa-defect` ＋ `date`/`origin`（**无状态字段**——状态按正文 `- 状态:` 行单写；**不设承接字段**），正文 `# DEF-NN 标题` + 固定字段行 `- 严重度:`、`- 类型:`（rd/fe/arch/docs）、`- Assignee:`、`- 状态:`（待修复/已确认/修复中/待复测/已关闭/挂起，取首词匹配、允许附注）、`- 关联用例:`、`- 发现源:`、`- 测试设计缺口:`，其后 A~E 五节（E 节最小复现入口必填——骨架正本见 run-qa-testcases `references/qa-records-skeleton.md`）。
   - **串联**：缺陷与票/挂账的串联靠详情文本写「票 NN」「挂账-NN」。
   - **识别**：qa 目录内不带 `type: qa-defect` 的文件不被视图识别；旧「单文件多小节」形态（`qa/defect.md` 清单总览表）只读兼容——归档轮快照是旧形态，现行一律一缺陷一文件。
   - **无图归属的缺陷**（SOP 回测、整页回测发现，挂不到具体工单/图）：落根层 `.plan/qa/DEF-*.md`（同格式），进第一层「测例&缺陷」tab。
@@ -225,7 +230,7 @@ to-qa-testcases → run-qa-testcases ──全绿──→ 票写 qa_accepted �
 归档单元是**轮**：从输入端（grill / wayfinder / 补充流问题拍板）到落地链收尾的一次完整闭环。轮走完后由 `plan-archive` 把整轮迁入 `.archive/rounds/<round-id>/`。归档**定义**：整轮 `git mv` 进 `.archive/rounds/<round-id>/` ＋ 轮内引用相对化 ＋ 轮外断链巡检 ＋ `.archive/README.md` 两表更新 ＋ 前置判据核验 ＋ **完成即出检索面**（`.zcodeignore` 排 `.archive/`；DSH 侧 `excludedDirectories` 同步——归档完成 = 出检索面）。规则：
 
 - **归档时机 = effort 全消后的轮归档**：不设独立批量归档时机——qa 中缺陷和台账全消、effort 才能翻转，全部解决后才归档；全局 qa/ledger 为**全局件（常驻组）**，常驻 `.plan/qa|ledger/`、**不随轮迁**（非轮成员——随轮走的只是图内 qa/ledger）；**但全局审批档属搭车组，随该轮一并搬**（见 §三「全局件」条生命周期表）。
-- **前置判据（G4，全满足才可搬）**：①轮内票全终态（`resolved`/`out_of_scope`）且被测票 `qa_accepted` 齐；②缺陷全关闭；③台账条目全「已销/已转票」（**只清图内台账**；全局台账不在此判据内——全局件常驻组，见 §三「全局件」条）；④spec 已带 `superseded-by:` 注记且归宿行齐备（销号清单全清；spec 退役只发生在归档）＋审批档全 `closed`/`superseded-by:`/`abandoned` 或已翻 `archived:`。未满足先补标再归档。
+- **前置判据（G4，全满足才可搬）**：①轮内票全终态（`resolved`/`out_of_scope`）且被测票 `qa_accepted` 齐；②缺陷全关闭；③台账条目全「已销/已转票」（**只清图内台账**；全局台账不在此判据内——全局件常驻组，见 §三「全局件」条）；④spec 归宿行齐备（销号清单全清；spec 退役只发生在归档，**无作废标记**）＋审批档全 `closed`/`abandoned` 或已翻 `archived:`。未满足先补标再归档。
 - **整轮 `git mv`，目录结构原样（G3）**：源 = `.scratch/`（tracker 类）——成员相对 `.scratch/` 的路径在轮目录内原样保留，轮目录就是该轮当时 `.scratch/`（＋随轮审批档）的快照，`git log --follow` 可溯。文件搬移只发生在轮归档这一处；`plan-approve` 只翻状态、不搬文件。一轮跨多个 feature-slug 时成员按引用关系归组。
 - **头部归档标识（R1）**：归档成员**必须做头部标识**——frontmatter 增 `archived: <round-id>`（无头文件在首行加 `<!-- archived: <round-id> -->` 注释）；任何 agent 直读该文件第一眼即见「已归档、勿据以实现」。写入动作在归档 `git mv` 同批完成。
 - **轮内互引一律相对路径**：整树搬迁后相对引用原样存活，这是「保持目录完整」的前提（见「文档形态约定」）。
@@ -234,9 +239,9 @@ to-qa-testcases → run-qa-testcases ──全绿──→ 票写 qa_accepted �
 - **已过时但仍有留存价值的结论**：留在原文档，给过时段落加标记（谁取代它、何时、还留着有什么用），不删除。
 - **`.archive/README.md` 是归档区纪律 + 轮次索引 + 「现行权威」指针表**：每轮归档同步更新（教训：sweep 若排除 `.archive/`，归档区内部指针会失效留断链）。后续 plan 会话查历史，从轮次索引按轮切读完整视图。
 - **审批档归档处置（G1）**：已标 `archived: <归宿>` 的审批档**随轮搬**进 `.archive/rounds/<round-id>/`（内容权威已在归宿文档）；未标者**留 `.plan/`**——判别器 = 标记本身。**`archived:` 标记条款**：
-  - **定义与适用范围**：`archived: <归宿>` 是审批档（过程层）的**归档完成标记**，写在 frontmatter；**不含 ADR、CONTEXT.md 词汇表**（知识层免标——ADR 原地翻自身 status、词汇表三态 `active/deprecated/superseded-by` 自维护，均不进 `.archive/`）。
+  - **定义与适用范围**：`archived: <归宿>` 是审批档（过程层）的**归档完成标记**，写在 frontmatter；**不含 ADR、CONTEXT.md 词汇表**（知识层免标——ADR 原地翻自身 status、词汇表二态 `active/deprecated` 自维护〔被后续拍板取代＝`deprecated` ＋ 行内注记承接词条〕，均不进 `.archive/`）。**本项只定生命周期，不授权词汇表形态**——词条/列纪律与优先级见 §三「`CONTEXT.md` 词汇表」条。
   - **两个翻标挂点**：①**结算即翻**——结论已全部在场吸收的档（词汇/ADR inline 写就、无 spec/票 项），`plan-approve` 结算当场翻 `archived: absorbed→CONTEXT.md#词条 ／ ADR-NNNN`；②**to-spec 完成翻**——含 spec 项的档，`to-spec` 写完 spec 并 discharge 时翻 `archived: <spec 落点>`。域写入归 grill 会话 inline（既有纪律）；票项由票文件自身 + plan-loop「定案未拆票」行跟踪，不进审批档；**不做清单回填**（无 ☐/☑ 状态化清单——清单回填不做）。
-  - **不嵌入状态机**：`archived:` 独立于 `status` 五态之外，`plan-approve` 翻标不改 `status`（closed 仍是 closed）；`superseded-by:` 回归原语义（被后续拍板取代）。翻标口径 = 影响**动作落地**（spec 节写完/词条改完/ADR 立完/票立完）即算，不含票执行进度（归票状态机）。plan-lint 对审批档**零检查**（implemented 必已翻标、补充流程档无挂点会永久误报；漏 to-spec 提醒归 plan-loop Brief）。
+  - **不嵌入状态机**：`archived:` 独立于 `status` 四态之外，`plan-approve` 翻标不改 `status`（closed 仍是 closed）。翻标口径 = 影响**动作落地**（spec 节写完/词条改完/ADR 立完/票立完）即算，不含票执行进度（归票状态机）。plan-lint 对审批档**零检查**（implemented 必已翻标、补充流程档无挂点会永久误报；漏 to-spec 提醒归 plan-loop Brief）。
 
 ---
 
@@ -249,11 +254,11 @@ to-qa-testcases → run-qa-testcases ──全绿──→ 票写 qa_accepted �
 | map | `.scratch/<slug>/map.md` | 无状态字段；读正文即状态（Decisions so far 只索引不存态） |
 | 推演票 | `.scratch/<slug>/issues/NN-<slug>.md` | 正文 `**Status:**`（三值）＋**派生**：`## Answer` 有正文=resolved、`## Ruled out` 有正文=out_of_scope、`claimed_by` 在位=claimed、其余=open；frontier = open 且阻塞边全终态（wayfinder `TRACKER-MARKDOWN.md` 为格式契约正本） |
 | 执行票 | 同上 | 读正文 `**Status:**`（词表见「票面 `Status:` 词表」）；frontier = open 且阻塞边全终态 |
-| spec | `.scratch/<slug>/spec.md` | **无头文档**（to-spec 模板自 `## Problem Statement` 起，无 frontmatter/无状态行）——标记写**首行 HTML 注释** `<!-- superseded-by: <归宿> -->`（或正文首部 10 行内）；void 判据 = 每节归宿行且目标存在 ＋ 归档时必标 superseded-by（票尽不触发必标，中途退役报 premature-supersede——「取代登记」条） |
-| 审批档 | `.plan/` | 正文 `**Status:**` 五态（`superseded-by:<path>` 写正文首部 10 行内）＋ frontmatter `archived:` 归档标记（双翻标挂点见 §四） |
+| spec | `.scratch/<slug>/spec.md` | **无头文档**（to-spec 模板自 `## Problem Statement` 起，无 frontmatter/无状态行）；**不设状态行、不设作废标记**（取代标记已退役）；void 判据 = 每节归宿行且目标存在 ＋ 随 effort 归档搬入 `.archive/rounds/`（票尽不触发作废，中途不作废见「退役时点」条） |
+| 审批档 | `.plan/` | 正文 `**Status:**` 四态（结论被后档取代＝`closed` ＋ 正文承接注记）＋ frontmatter `archived:` 归档标记（双翻标挂点见 §四） |
 | 调研/复盘 | `docs/research/` | 正文 `**Status:** active/closed` |
 | 测例集 / 执行记录 | `.scratch/<slug>/qa/cases.md` / `test.md` | 无 frontmatter——固定名 + H1 形状识别；测例按编号 grep 直达，执行状态记 test.md 按编号逐条（末轮为准） |
-| 缺陷 | 图内 `.scratch/<slug>/qa/`、全局 `.plan/qa/` | **正文 `- 状态:` 行单写**（frontmatter 不放 `status`）；终态=已关闭；`superseded-by:` 为可选 frontmatter 字段 |
+| 缺陷 | 图内 `.scratch/<slug>/qa/`、全局 `.plan/qa/` | **正文 `- 状态:` 行单写**（frontmatter 不放 `status`，也不设承接字段）；终态=已关闭 |
 | 台账 | 全局 `.plan/ledger/`、图内 `.scratch/<slug>/ledger/` | 正文 `- 状态:` 行（已销/已转票=终态）；运行态由 `- 阻塞:` 依赖票派生（阻塞中/可启动） |
 | 全局件 | `.plan/approval/` 审批档 + `.plan/qa/` + `.plan/ledger/` | 封闭三件套（定义见 §三「全局件」条）；各成员状态获取同其单据类型（审批档/缺陷/台账行）；**qa/ledger 常驻不随轮；已翻标的 approval 随轮搭车**；均豁免 effort 判据；推进归 `plan-loop` 全局件行动行 |
 | research 笔记 | `.scratch/<slug>/assets/` | 无状态；经票 frontmatter `assets:` 数组获取 |

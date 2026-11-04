@@ -59,8 +59,7 @@ You have decisions waiting. They are scattered across the `.plan/` documents tha
 
 7. **Advance each document's status.** After its items are all resolved, set the **body** `**Status:**` line:
 
-   - `closed` — every item decided; downstream work（spec / tickets）is tracked by its own artifacts — spec by the to-spec pass, tickets by ticket files.
-   - `superseded-by:<path>` — a later decision replaced the document's content; name the replacement.
+   - `closed` — every item decided; downstream work（spec / tickets）is tracked by its own artifacts — spec by the to-spec pass, tickets by ticket files. **If a later decision replaced this document's content, it is still `closed`**: add one body line at the top, `本档结论已由 <单据编号/路径> 承接`, naming the replacement — there is no separate state value for it.
    - `abandoned` — no longer relevant, nothing replaced it.
 
    Then add the stale-marker to any section whose items are gone: what replaced it, when, and what the document is still good for. Never leave a document at `pending` once its items are settled — that is precisely the lie this skill exists to catch.

@@ -31,7 +31,7 @@ Plan 内容完成后会堆积：整轮走完的推演地图、票、spec、待�
 1. 轮内全部票终态（`resolved` / `out_of_scope`，plan-sync 对账完毕）且被测票 `qa_accepted` 齐；
 2. 轮内缺陷全部「已关闭」；
 3. 轮内台账条目全部「已销 / 已转票」；
-4. spec 已带 `superseded-by:` 注记或归宿行齐备；审批档全 `closed` / `superseded-by:` / `abandoned` 或已翻 `archived:`。
+4. spec 归宿行齐备（spec 无作废标记，退役只发生在归档）；审批档全 `closed` / `abandoned` 或已翻 `archived:`。
 
 未满足先补标再归档，不带病搬迁。
 

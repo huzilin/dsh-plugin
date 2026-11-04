@@ -55,7 +55,7 @@ This skill closes that loop. It is the fourth step of the lifecycle the plan vie
     | ① 票全终态 | every ticket is `resolved` or `out_of_scope`; and any ticket carrying `qa_cases` also carries `qa_accepted` |
     | ② 缺陷全关闭 | every `DEF-*` under the effort's `qa/` reads `已关闭` on its **body** `- 状态:` line; a `待复测` defect is **not** closed, and says so |
     | ③ 图内台账全销 | every entry in `.scratch/<effort>/ledger/` reads `已销` / `已转票`. **Global `.plan/ledger/` is exempt** — it never blocks a round |
-    | ④ spec 与审批档可搬 | the effort's `spec.md` carries `superseded-by:` **or** every section carries a disposition line; its approval docs are all `closed` / `superseded-by:` / `abandoned`, or already marked `archived:` |
+    | ④ spec 与审批档可搬 | the effort's `spec.md` has every section carrying a disposition line（spec 无作废标记，退役只发生在归档）; its approval docs are all `closed` / `abandoned`, or already marked `archived:` |
 
     List which condition fails and on which file, and hand that to the user as the archiving checklist. **Do not flip statuses to make the list come out clean** — that inverts the whole purpose of this skill.
 
