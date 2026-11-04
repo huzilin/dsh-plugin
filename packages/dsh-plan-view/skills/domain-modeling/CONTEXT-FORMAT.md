@@ -25,9 +25,12 @@ _Avoid_: Client, buyer, account
 ## Rules
 
 - **Be opinionated.** When multiple words exist for the same concept, pick the best one and list the others under `_Avoid_`.
-- **Keep definitions tight.** One or two sentences max. Define what it IS, not what it does.
+- **Keep definitions tight.** One or two sentences max, **and ≤80 characters total** — define what it IS, not what it does.
+- **No implementation text.** No steps, code paths, field assignments, ticket/round numbers, acceptance records, "口径更新" notes, or dates. A term that *is* a code identifier (state name, enum value, field name) may appear as the term name in backticks; identifiers never go into the definition body. At most **one authoritative pointer** per term (`docs/... §X`, a domain doc, a requirements doc, an ADR) — never a stack of paths, and never a process artifact (`.plan/`, `.scratch/`, tickets, approval docs, `.archive/`).
+- **One term per entry.** No `A → B → C` chained terms and no `/`-joined pairs (`order/invoice`); split them. If a group genuinely needs one name, add a **collection entry** whose first sentence says "Collection: X, Y, Z".
 - **Only include terms specific to this project's context.** General programming concepts (timeouts, error types, utility patterns) don't belong even if the project uses them extensively. Before adding a term, ask: is this a concept unique to this context, or a general programming concept? Only the former belongs.
 - **Group terms under subheadings** when natural clusters emerge. If all terms belong to a single cohesive area, a flat list is fine.
+- **Split before it bloats.** Keep one `CONTEXT.md` under **~120 terms and ~300 lines**; past that, split into multiple contexts with a `CONTEXT-MAP.md`, or move the settled detail into `docs/` and leave a pointer.
 
 ## Single vs multi-context repos
 

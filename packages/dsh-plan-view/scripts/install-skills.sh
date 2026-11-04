@@ -71,6 +71,9 @@ for src in "$SKILLS_SRC"/*/; do
     plan-protocol)   skill_id="mp-plan-protocol" ;;
     diagnosing-bugs) skill_id="mp-diagnosing-bugs" ;;
     grill-with-docs) skill_id="mp-grill-with-docs" ;;
+    # 2026-11-04：线上 id 是 mp-domain-modeling（zcode 软链 2026-09-29 建，
+    # plan-protocol §三 也按此名引用 CONTEXT-FORMAT 模板正本）；裸名会装出孤儿副本。
+    domain-modeling) skill_id="mp-domain-modeling" ;;
     improve-codebase-architecture) skill_id="mp-improve-codebase-architecture" ;;
     to-tickets)      skill_id="mp-to-tickets" ;;
     implement)       skill_id="mp-implement" ;;

@@ -10,7 +10,7 @@
 # 存量未迁移图仍按旧布局留在 .plan/。两个目录各跑一遍全量检查，发现数累计。
 # 票目录名 issues/（新）与 tickets/（存量）双认。
 #
-# 抓十一类漂移（[7] terms 仅带 --terms 时执行；[11] ledger 账本文件缺失时跳过）：
+# 抓十二类漂移（[7] terms 仅带 --terms 时执行；[11] ledger 账本文件缺失时跳过）：
 #   1. 同票双档：同一票 id 多处落点（2026-11-04 起不再认取代标记豁免）
 #      （map/readme 豁免；type: ledger 是台账登记簿不是票，2026-09-21 拍板；
 #      qa/ 下的缺陷/测例档不是票，整目录豁免）
@@ -94,6 +94,7 @@
 #   # 治理目录时跳过检查[1]-[6]、只跑检查[7]（无词表仓不受影响）
 #   # --ledger 省略时取 $SEMANTICA_KG_PATH，再回落 ~/workdir/semantica/data/kg.json；
 #   # 账本文件不存在则检查[11]整体跳过
+#   # 检查[12] 扫仓根 CONTEXT.md（PWD / 上级 / git 根），规则见 plan-protocol §三
 # 退出码：0=无发现，1=有发现，2=用法错误。
 #
 # 兼容 bash 3.2（macOS 自带版没有关联数组），只用 sort/awk/uniq 等通用工具。
@@ -595,6 +596,145 @@ if [ -n "$PLAN_DIRS" ]; then
     TOTAL_FINDINGS=$((TOTAL_FINDINGS + L_FINDINGS))
   fi
 fi
+
+# ── 12. 词汇表膨胀（glossary-bloat）───────────────────────────────────────
+# 规则正本 = plan-protocol §三「CONTEXT.md 词汇表」条；CONTEXT-FORMAT.md 同口径。
+# 机械项：定义 >80 字；定义含票号/轮次/日期/验收档/口径更新；真源列 ≥2 指针或
+# 指过程物；术语名一格多词（→ 或 /）；单文件 >120 词条或 >300 行。
+# 严重度同 legacy 范式：文件最后提交日期早于 2026-11-04（或无 git 记录）＝存量，
+# 只报 ⚠ 不计数；否则为新写，计入发现。
+echo "[12] 词汇表膨胀（glossary-bloat）"
+GB_ROOTS=""
+for r in "$PWD" "$PWD/.."; do
+  [ -f "$r/CONTEXT.md" ] && GB_ROOTS="$GB_ROOTS $r"
+done
+GR=$(git rev-parse --show-toplevel 2>/dev/null || true)
+if [ -n "$GR" ] && [ -f "$GR/CONTEXT.md" ]; then
+  GB_ROOTS="$GB_ROOTS $GR"
+fi
+# 去重（同一文件可能被 PWD/.. 与 git 根重复命中）
+GB_FILES=""
+GB_SEEN=""
+for r in $GB_ROOTS; do
+  real=$(cd "$r" && pwd -P)
+  case " $GB_SEEN " in *" $real "*) continue ;; esac
+  GB_SEEN="$GB_SEEN $real"
+  GB_FILES="$GB_FILES $real/CONTEXT.md|$real"
+done
+gb_err=0
+gb_legacy=0
+if [ -n "$GB_FILES" ]; then
+  if ! command -v python3 >/dev/null 2>&1; then
+    echo "plan-lint: ⚠ 检查[12]需要 python3，当前环境不可用，跳过" >&2
+  else
+    GB_TMP=$(mktemp)
+    GB_LIST=$(mktemp)
+    printf '%s\n' "$GB_FILES" | tr ' ' '\n' | sed '/^$/d' > "$GB_LIST"
+    python3 - "$GB_LIST" > "$GB_TMP" 2>/dev/null <<'PY'
+import re, subprocess, sys
+
+CUTOFF = '2026-11-04'
+PROC = re.compile(r'R\d+|票\s*\d+|第\s*[一二三四五六七八九十0-9]+\s*轮|20\d\d-\d\d-\d\d|口径更新|验收档')
+PTR = re.compile(r'`?[\w./§-]+\.md`?|docs/\S+')
+
+def last_commit(root, path):
+    try:
+        out = subprocess.check_output(['git', '-C', root, 'log', '-1', '--format=%cs', '--', 'CONTEXT.md'],
+                                      stderr=subprocess.DEVNULL).decode('utf-8').strip()
+        return out
+    except Exception:
+        return ''
+
+def split_cells(line):
+    return [c.strip() for c in line.strip().strip('|').split('|')]
+
+items = open(sys.argv[1], encoding='utf-8').read().splitlines()
+
+for item in items:
+    if '|' not in item:
+        continue
+    path, root = item.split('|', 1)
+    path = path.strip()
+    root = root.strip()
+    try:
+        lines = open(path, encoding='utf-8').read().splitlines()
+    except Exception:
+        continue
+    date = last_commit(root, path)
+    legacy = (not date) or (date < CUTOFF)
+    terms = []
+    sec = ''
+    for i, ln in enumerate(lines):
+        m = re.match(r'^#{1,2}\s+(.*)', ln)
+        if m:
+            sec = m.group(1)
+        # 表格词条：术语列短且非疑问句
+        if ln.startswith('|'):
+            cells = split_cells(ln)
+            if len(cells) >= 2 and 0 < len(cells[0]) <= 40 and not re.search(r'[？?]', cells[0]) \
+               and not re.match(r'^:?-{2,}', cells[0]) and cells[0] not in ('术语', 'Term', '词', '术语名'):
+                terms.append((i + 1, cells[0], cells[1], cells[2] if len(cells) > 2 else ''))
+        # 词条式：**术语**： + 后续正文
+        m = re.match(r'^\s*(?:[-*]\s*)?\*\*([^*]{1,40})\*\*\s*[：:]\s*(.*)$', ln)
+        if m and not re.search(r'[？?]', m.group(1)):
+            body = m.group(2).strip()
+            j = i + 1
+            # 定义可换行写在词条下一行（CONTEXT-FORMAT 词条式）；吸收到空行/下一个词条为止，
+            # 但跳过 markdown 结构行（标题、表格、注记、注释、列表符号）
+            while j < len(lines) and lines[j].strip() \
+                  and not lines[j].startswith('#') \
+                  and not re.match(r'^\s*(?:[-*]\s*)?\*\*[^*]{1,40}\*\*\s*[：:]', lines[j]) \
+                  and not lines[j].lstrip().startswith(('|', '_Avoid_', '<', '>', '---', '-', '*')):
+                body += lines[j].strip()
+                j += 1
+            terms.append((i + 1, m.group(1), body, ''))
+    if not terms:
+        continue
+    msgs = []
+    if len(terms) > 120:
+        msgs.append((0, 'TERMS=%d >120，超容量，拆 CONTEXT-MAP 或迁 docs' % len(terms)))
+    if len(lines) > 300:
+        msgs.append((0, 'LINES=%d >300，超容量' % len(lines)))
+    for (ln_no, term, definition, source) in terms:
+        if len(definition) > 80:
+            msgs.append((ln_no, '定义 %d 字 >80：%s' % (len(definition), term)))
+        pm = sorted(set(PROC.findall(definition)))
+        if pm:
+            msgs.append((ln_no, '定义含过程信息「%s」：%s' % ('／'.join(pm), term)))
+        if '→' in term or '/' in term:
+            msgs.append((ln_no, '术语一格多词（→//）：%s' % term))
+        if source:
+            parts = [p for p in re.split(r'[；;]', source) if p.strip()]
+            if len(parts) > 1 or len(PTR.findall(source)) > 1:
+                msgs.append((ln_no, '真源列堆叠 ≥2 指针：%s' % term))
+            if re.search(r'\.scratch/|\.archive/|\.plan/|票|待拍板', source):
+                msgs.append((ln_no, '真源指向过程物：%s' % term))
+    tag = 'W' if legacy else 'E'
+    for (ln_no, msg) in msgs:
+        where = '%s:%d' % (path, ln_no) if ln_no else path
+        print('%s|%s|%s' % (tag, where, msg))
+PY
+    if [ -s "$GB_TMP" ]; then
+      while IFS='|' read -r tag where msg; do
+        [ -z "$tag" ] && continue
+        if [ "$tag" = "W" ]; then
+          note "⚠ $where: glossary-bloat — $msg（存量不回改，下次改动时收口；不计入发现）"
+          gb_legacy=$((gb_legacy + 1))
+        else
+          note "✗ $where: glossary-bloat — $msg（plan-protocol §三：定义 ≤80 字／禁过程信息／真源 1 指针且限长期权威／一词一条／≤120 词条 300 行）"
+          gb_err=$((gb_err + 1))
+        fi
+      done < "$GB_TMP"
+    fi
+    rm -f "$GB_TMP" "$GB_LIST"
+    [ "$gb_err" -eq 0 ] && [ "$gb_legacy" -eq 0 ] && note "✓ 无"
+    [ "$gb_err" -eq 0 ] && [ "$gb_legacy" -gt 0 ] && note "✓ 无新增（$gb_legacy 条存量警告）"
+  fi
+else
+  note "✓ 无（未找到 CONTEXT.md）"
+fi
+TOTAL_FINDINGS=$((TOTAL_FINDINGS + gb_err))
+echo
 
 if [ "$TOTAL_FINDINGS" -eq 0 ]; then
   echo "plan-lint: ✓ 合计 $TOTAL_FILES 个 markdown，未发现漂移"
