@@ -20,14 +20,14 @@ disable-model-invocation: false
 
 | 场景特征 | 必读 | 一句话红线 |
 |---|---|---|
-| 要向库/环境写入状态供人查看或验收——**无论任务自称开发/数据准备/QA/修数**（触发看动作不看自称）；建 seed / 造测试数据 | [data-construction.md](references/data-construction.md) | 真实接口链路构造，禁 SQL 直插业务表；造不到 = SKIP，宁缺毋假 |
+| 要向库/环境写入状态供人查看或验收——**无论任务自称开发/数据准备/QA/修数**（触发看动作不看自称）；建 seed / 造测试数据 | [data-construction.md](references/data-construction.md) | 真实接口链路构造，禁 SQL 直插业务表；**能力性造不到 = SKIP；环境/前置态问题 = 清理重建后重跑，宁建毋假** |
 | 交付验收 / 写人工验收清单 / 判断「验收是否完成」 | [acceptance-dod.md](references/acceptance-dod.md) + [acceptance-checklist.md](references/acceptance-checklist.md) | 五维 DoD 缺一不可（功能/视觉/交互语义/真相源一致/边界）；清单零 id 定位 + 功能视觉双断言 |
 | 接入/更换 LLM 网关、真模型 E2E、上游 5xx 排查 | [real-model-e2e.md](references/real-model-e2e.md) | 替身测管道契约，真模型测格式文明+连接生命周期；随发版例行不能一次定终身 |
 | sqlite 替身集成测试 / GORM 迁移 / 「替身绿真库挂」 | [sqlite-mysql-substitute.md](references/sqlite-mysql-substitute.md) | 索引名/default 吞零值/AutoMigrate≠DDL/并发语义必须真机 |
 
 ## Process
 
-1. **取测例与资产**：读该图 `cases.md` §2/§3 取本轮要跑的用例编号；**跑批前核数据集来源**（须为 cases.md §0 三件套声明的本集自建数据集；他人造数与验收专用数据不可消费——八源盘点第 8 源「环境与数据纪律」）；`env_up` 重建测试环境；执行凭据一律来自项目自身配置/env（env_up 注入），**禁止读取仓库外任何宿主凭据配置**（全局 credentials 文件、宿主 shell 的既有导出均不作替补）；按 cases.md §0「测试代码」行声明的驱动入口，确认驱动脚本可按用例编号过滤单跑。测例集缺失或不可执行 → 退回 `to-qa-testcases`，不在本 skill 现造用例。
+1. **取测例与资产**：读该图 `cases.md` §2/§3 取本轮要跑的用例编号；**跑批前核数据集来源**（须为 cases.md §0 三件套声明的本集自建数据集；他人造数与验收专用数据不可消费——八源盘点第 8 源「环境与数据纪律」）；`env_up` 重建测试环境；执行凭据一律来自项目自身配置/env（env_up 注入），**禁止读取仓库外任何宿主凭据配置**（全局 credentials 文件、宿主 shell 的既有导出均不作替补）；按 cases.md §0「测试代码」行声明的驱动入口，确认驱动脚本可按用例编号过滤单跑。**前置态一律由资产构造**：每条依赖前置态的用例经 `case_setup` 构造、`case_teardown` 复原（硬命名，单跑一条即在脏环境自愈）；跑批中发现前置态已被消费/被改/被删 → **用本集构建脚本重建后重跑**，禁止换对象、禁止记 SKIP；重建失败才按能力性 SKIP 处理并附证据。测例集缺失或不可执行 → 退回 `to-qa-testcases`，不在本 skill 现造用例。
 
 2. **双通道执行**：
    - **协议通道**：驱动脚本跑 A/B/C/D/U 组 + 库态对账；软失败收全，一轮收齐全部失败；
@@ -76,7 +76,7 @@ disable-model-invocation: false
 
 ## 自检（出结论前逐条过，任一 blocker 不过不许出结论）
 
-- [ ] （blocker）执行用例全部来自 cases.md，无现场自造用例；测例集缺口已退回 to-qa-testcases 或显式降险
+- [ ] （blocker）执行用例全部来自 cases.md，无现场自造用例；测例集缺口已退回 to-qa-testcases（**不得以环境/前置态为由降险**）
 - [ ] （blocker）spec 全部 AC 在 test.md §4 逐条给出三态之一，无缺项；每条结论可追溯到用例编号或直接证据
 - [ ] （blocker）有 UI 则 P 组 §3 截图记录齐备且原型逐条 diff 无未解释差距；无 UI 显式声明；纯协议通道未对 UI 出「通过」
 - [ ] （blocker）用户验收环境的现有数据已过一次期望矩阵巡检（或验证环境即用户环境）
@@ -87,7 +87,8 @@ disable-model-invocation: false
 - [ ] （blocker）每条缺陷文件（`DEF-NN-*.md`）头为真 frontmatter（`---` 包裹、`type: qa-defect` ＋ `date`/`origin`，**不含 `status`**）；字段行为骨架逐行列表格式（`- 状态:` 行首），首词属六词、允许附注；不得内联合并
 - [ ] （blocker）收尾已跑 plan-lint（随本 skill 安装的 `scripts/plan-lint.sh <repo>/.scratch <repo>/.plan`，传实际存在的目录），0 发现或已当轮修复
 - [ ] （major）用户渠道缺陷均有「测试设计缺口」回写并已补进 cases.md
-- [ ] （major）未通过项均有 `DEF-NN-*.md` 条目，无悬空失败；SKIP 均附因
+- [ ] （major）未通过项均有 `DEF-NN-*.md` 条目，无悬空失败；SKIP 均为**能力性造不到**并附因（环境/前置态类 SKIP 不允许）
+- [ ] （blocker）前置态均由资产构造：依赖前置态的用例有 `case_setup`/`case_teardown`（硬命名）且单跑即在脏环境自愈；无「前置态已被消费／原形态不可达」类 SKIP，无因前置态不可用而换对象；重建记为 test.md §2 过程有效性
 - [ ] （major）多轮执行的驱动侧修正已与产品缺陷区分（test.md §2 过程有效性）
 
 ## 边界 / Out of scope

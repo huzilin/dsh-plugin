@@ -10,7 +10,7 @@
 # 存量未迁移图仍按旧布局留在 .plan/。两个目录各跑一遍全量检查，发现数累计。
 # 票目录名 issues/（新）与 tickets/（存量）双认。
 #
-# 抓十二类漂移（[7] terms 仅带 --terms 时执行；[11] ledger 账本文件缺失时跳过）：
+# 抓十三类漂移（[7] terms 仅带 --terms 时执行；[11] ledger 账本文件缺失时跳过）：
 #   1. 同票双档：同一票 id 多处落点（2026-11-04 起不再认取代标记豁免）
 #      （map/readme 豁免；type: ledger 是台账登记簿不是票，2026-09-21 拍板；
 #      qa/ 下的缺陷/测例档不是票，整目录豁免）
@@ -82,6 +82,14 @@
 #      解析 kg.json）。账本路径：--ledger > $SEMANTICA_KG_PATH >
 #      ~/workdir/semantica/data/kg.json；文件不存在整体跳过（他机零影响）。
 #      规则正本 = plan-protocol §三「决策账本核验」条。
+#   13. 测例前置态甩锅（qa-skip-excuse，2026-11-05 拍板）：测例/验收记录里以
+#      「前置态已被消费」「环境脏」「原形态不可达」为由 SKIP/跳过，且同文件无
+#      任何重建证据（case_setup / case_teardown / env_up / env_down / seed /
+#      重建 / drop / recreate / rm -rf）即报——SKIP 只允许能力性造不到
+#      （真实接口链路无法产生该状态）。规则正本 = run-qa-testcases/
+#      references/data-construction.md 第 1 条。只做机械判定，不判重建是否
+#      充分；严重度同 legacy 范式（该文件最后提交早于 2026-11-04 或无 git
+#      记录＝存量只报 ⚠ 不计数）。
 #
 # 非治理区（遍历时整棵剪掉，与 mjs SKIP 一致）：.archive / node_modules /
 # assets / handoffs / ledger / 一切隐藏目录与隐藏文件。
@@ -95,6 +103,7 @@
 #   # --ledger 省略时取 $SEMANTICA_KG_PATH，再回落 ~/workdir/semantica/data/kg.json；
 #   # 账本文件不存在则检查[11]整体跳过
 #   # 检查[12] 扫仓根 CONTEXT.md（PWD / 上级 / git 根），规则见 plan-protocol §三
+#   # 检查[13] 扫治理目录下 qa/*.md 的「前置态甩锅」，规则见 data-construction.md
 # 退出码：0=无发现，1=有发现，2=用法错误。
 #
 # 兼容 bash 3.2（macOS 自带版没有关联数组），只用 sort/awk/uniq 等通用工具。
@@ -734,6 +743,44 @@ else
   note "✓ 无（未找到 CONTEXT.md）"
 fi
 TOTAL_FINDINGS=$((TOTAL_FINDINGS + gb_err))
+echo
+
+# ── 13. 测例前置态甩锅（qa-skip-excuse）───────────────────────────────────
+# 规则正本 = run-qa-testcases/references/data-construction.md 第 1 条：SKIP 只
+# 允许「能力性造不到」；「前置态已被消费」「环境脏」「原形态不可达」必须清理
+# 重建后重跑。机械判据：qa/*.md 中有「以 SKIP/跳过 为由放弃 + 理由含前置态类
+# 措辞」的行，且全文无任何重建证据 → 报。不判重建是否充分（属会话纪律）。
+echo "[13] 测例前置态甩锅（qa-skip-excuse）"
+qse_err=0
+qse_legacy=0
+QSE_HIT=0
+QSE_LIST=""
+for PD in $PLAN_DIRS; do
+  [ -d "$PD" ] || continue
+  QSE_LIST="$QSE_LIST$(find "$PD" -type f -name '*.md' -path '*/qa/*' 2>/dev/null | sort)"
+done
+if [ -n "$QSE_LIST" ]; then
+  while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    ex=$(awk '/前置态|已被消费|原形态不可达|环境脏/ && /SKIP|跳过|略过|测不了/ {print NR; exit}' "$f")
+    [ -z "$ex" ] && continue
+    if grep -Eq 'case_setup|case_teardown|env_up|env_down|seed|重建|drop database|recreate|rm -rf' "$f"; then
+      continue
+    fi
+    QSE_HIT=$((QSE_HIT + 1))
+    d=$(git log -1 --format=%cs -- "$f" 2>/dev/null || true)
+    if [ -z "$d" ] || [ "$d" \< "2026-11-04" ]; then
+      note "⚠ $f:$ex: qa-skip-excuse — 以前置态/环境为由放弃且无重建命令（存量不回改，下次改动时收口；不计入发现）"
+      qse_legacy=$((qse_legacy + 1))
+    else
+      note "✗ $f:$ex: qa-skip-excuse — 以前置态/环境为由放弃且无重建命令；SKIP 只允许能力性造不到，环境/前置态问题须清理重建后重跑（data-construction.md 第 1 条）"
+      qse_err=$((qse_err + 1))
+    fi
+  done <<< "$QSE_LIST"
+fi
+[ "$qse_err" -eq 0 ] && [ "$qse_legacy" -eq 0 ] && note "✓ 无"
+[ "$qse_err" -eq 0 ] && [ "$qse_legacy" -gt 0 ] && note "✓ 无新增（$qse_legacy 条存量警告）"
+TOTAL_FINDINGS=$((TOTAL_FINDINGS + qse_err))
 echo
 
 if [ "$TOTAL_FINDINGS" -eq 0 ]; then
