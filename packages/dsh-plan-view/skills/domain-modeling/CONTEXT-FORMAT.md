@@ -24,7 +24,8 @@ _Avoid_: Client, buyer, account
 
 ## Rules
 
-- **Be opinionated.** When multiple words exist for the same concept, pick the best one and list the others under `_Avoid_`.
+- **Be opinionated.** When multiple words exist for the same concept, pick the best one and list the others under `_Avoid_`. `_Avoid_` records **current usage to avoid**, never a retirement ledger.
+- **Retire = clean, then delete.** To retire a term, first sweep code and docs for the word and its code identifiers (case-insensitive, so camelCase / snake_case / PascalCase / UPPER_CASE variants are all caught), replacing them with the current term or removing ambiguous wording. Then verify zero hits on the live surface (`.archive/` excluded) and keep the commands and output as evidence in the change record. **Only after that, delete the entry outright** — no tombstone line, no old-name arrow, no deprecation date. If a retirement mapping is genuinely worth keeping, put it in a separate history doc (e.g. `docs/glossary-history.md`); the glossary itself keeps zero retirement records.
 - **Keep definitions tight.** One or two sentences max, **and ≤80 characters total** — define what it IS, not what it does.
 - **No implementation text.** No steps, code paths, field assignments, ticket/round numbers, acceptance records, "口径更新" notes, or dates. A term that *is* a code identifier (state name, enum value, field name) may appear as the term name in backticks; identifiers never go into the definition body. At most **one authoritative pointer** per term (`docs/... §X`, a domain doc, a requirements doc, an ADR) — never a stack of paths, and never a process artifact (`.plan/`, `.scratch/`, tickets, approval docs, `.archive/`).
 - **One term per entry.** No `A → B → C` chained terms and no `/`-joined pairs (`order/invoice`); split them. If a group genuinely needs one name, add a **collection entry** whose first sentence says "Collection: X, Y, Z".
