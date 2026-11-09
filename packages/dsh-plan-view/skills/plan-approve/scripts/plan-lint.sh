@@ -757,11 +757,20 @@ QSE_HIT=0
 QSE_LIST=""
 for PD in $PLAN_DIRS; do
   [ -d "$PD" ] || continue
-  QSE_LIST="$QSE_LIST$(find "$PD" -type f -name '*.md' -path '*/qa/*' 2>/dev/null | sort)"
+  # 每段后补换行：$(...) 吞尾换行，不补则前目录末文件与后目录首文件粘成一条
+  # 不存在的路径（awk 打不开→ex 空→静默跳过＝两文件漏扫假绿，2026-11-09 修）
+  QSE_LIST="$QSE_LIST$(find "$PD" -type f -name '*.md' -path '*/qa/*' 2>/dev/null | sort)
+"
 done
 if [ -n "$QSE_LIST" ]; then
   while IFS= read -r f; do
     [ -z "$f" ] && continue
+    # 枚举出的路径读不到＝枚举本身坏了，必须显式报错计数，不得当「未命中」放过
+    if [ ! -r "$f" ]; then
+      note "✗ $f: qa-skip-excuse 枚举异常——路径不可读，本文件未被检查"
+      qse_err=$((qse_err + 1))
+      continue
+    fi
     ex=$(awk '/前置态|已被消费|原形态不可达|环境脏/ && /SKIP|跳过|略过|测不了/ {print NR; exit}' "$f")
     [ -z "$ex" ] && continue
     if grep -Eq 'case_setup|case_teardown|env_up|env_down|seed|重建|drop database|recreate|rm -rf' "$f"; then
