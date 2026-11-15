@@ -75,9 +75,15 @@ const OPEN = '---\ntype: task\n---\n\n# t\n\n正文\n'
 async function fixture(files) {
   const M = await loadImpl()
   const root = await mkdtemp(join(tmpdir(), 'effort-pct-'))
+  // 治理根（2026-11-15 拍板 B）：`.plan/` 下的全局件住 wiki 的 project 层，
+  // 夹具按路径前缀分流写盘——.plan/* 落治理根，其余落项目仓。
+  const governanceRoot = join(root, 'wiki', 'pct-proj')
+  await mkdir(governanceRoot, { recursive: true })
   await W(root, '.scratch/alpha/map.md', '# map\n')
-  for (const [rel, c] of files) await W(root, rel, c)
-  const snap = await collectSnapshot(root)
+  for (const [rel, c] of files) {
+    await W(rel.startsWith('.plan/') ? governanceRoot : root, rel, c)
+  }
+  const snap = await collectSnapshot(root, null, { project: 'pct-proj', wikiRoot: join(root, 'wiki'), governanceRoot })
   const dir = snap.efforts[0].dir // 真实 effort dir 是绝对路径
   const tickets = snap.files.filter(f => /\.md$/.test(f.name)).map(f => {
     const m = f.content.match(/^---\n([\s\S]*?)\n---/)

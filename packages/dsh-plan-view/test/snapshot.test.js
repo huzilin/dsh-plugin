@@ -4,6 +4,12 @@
  * 被测的是 lib/server.js 的纯数据面（collectSnapshot / upsertFrontmatterKey），
  * 不起 HTTP：读取契约（effort 判据、白名单、PLAN_ROOT_ALLOW、round 白名单）
  * 错一处，工单页就静默少一块数据。跑 `node --test test/` 即可。
+ *
+ * 2026-11-15 拍板 B（wiki 独立仓 + project 层级）后：`.plan/`、`.archive/`、
+ * `docs/adr/`、`CONTEXT.md` 住在治理根（`<wikiRoot>/<project>/`）下，只有
+ * `.scratch/` 仍在项目仓。夹具因此分两个目录，治理根**显式传入** collectSnapshot
+ * ——cwd→git origin→project 那条解析链由 governance-root.test.js 单独覆盖，
+ * 这里钉的是收集器本身的读取契约。
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -12,10 +18,21 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { collectSnapshot, upsertFrontmatterKey, prototypePathError } from '../lib/server.js'
 
+// 治理根（夹具内固定一个 project 目录，不经 git 解析）。
+const govOf = (root) => ({ project: 'snap-proj', wikiRoot: join(root, 'wiki'), governanceRoot: join(root, 'wiki', 'snap-proj') })
+
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'planview-snap-'))
+  const gov = govOf(root)
+  // 治理件（.plan/.archive/docs/adr/CONTEXT.md）写进 wiki 的 project 层；
+  // .scratch 仍在项目仓根——这就是拍板 B 的落盘形态。
   const w = async (rel, content = '') => {
     const p = join(root, rel)
+    await mkdir(join(p, '..'), { recursive: true })
+    await writeFile(p, content)
+  }
+  const g = async (rel, content = '') => {
+    const p = join(gov.governanceRoot, rel)
     await mkdir(join(p, '..'), { recursive: true })
     await writeFile(p, content)
   }
@@ -37,26 +54,26 @@ async function fixture() {
   await w('.scratch/spec-only/fengping/x.md', '契约外孤岛不收')
   // .plan：审批档正本落 approval/（2026-09-30 收拢拍板）、根层前缀形状仅存量
   // 兼容、违例形状不收、全局 ledger/qa 收。
-  await w('.plan/approval/待拍板-a-20260930.md', '---\nstatus: pending\n---\n')
-  await w('.plan/approval/已拍板-b-20260929.md')
-  await w('.plan/待拍板-x-20260930.md', '---\nstatus: pending\n---\n') // 存量兼容仍收
-  await w('.plan/复盘-z.md', '违例形状不收')
-  await w('.plan/ledger/L1.md')
-  await w('.plan/qa/cases-sop.md')
+  await g('.plan/approval/待拍板-a-20260930.md', '---\nstatus: pending\n---\n')
+  await g('.plan/approval/已拍板-b-20260929.md')
+  await g('.plan/待拍板-x-20260930.md', '---\nstatus: pending\n---\n') // 存量兼容仍收
+  await g('.plan/复盘-z.md', '违例形状不收')
+  await g('.plan/ledger/L1.md')
+  await g('.plan/qa/cases-sop.md')
   // docs/adr：NNNN- 形状收、形状外不收（2026-09-30 拍板：ADR 纳入视图全局层）。
-  await w('docs/adr/0007-adr-storage.md', '---\nid: "0007"\nstatus: accepted\ndate: 2026-09-30\n---\n# ADR-0007: 存储定型\n')
-  await w('docs/adr/0012-replaced.md', '---\nstatus: superseded by ADR-0007\n---\n# ADR-0012: 已被取代\n')
-  await w('docs/adr/not-an-adr.md', '形状外不收')
+  await g('docs/adr/0007-adr-storage.md', '---\nid: "0007"\nstatus: accepted\ndate: 2026-09-30\n---\n# ADR-0007: 存储定型\n')
+  await g('docs/adr/0012-replaced.md', '---\nstatus: superseded by ADR-0007\n---\n# ADR-0012: 已被取代\n')
+  await g('docs/adr/not-an-adr.md', '形状外不收')
   // 归档轮 + CONTEXT。轮根布局镜像当时 .scratch（effort 子目录 + 轮根自身 map.md
   // 则只收轮根层 md——与客户端原版 hasMapHere 行为一致：根自身不跑票面子目录收集）。
-  await w('.archive/rounds/2026-09-01-r1/map.md', '# old map\n')
-  await w('.archive/rounds/2026-09-01-r1/old-effort/map.md') // effort 判据：子目录含 map/spec
-  await w('.archive/rounds/2026-09-01-r1/old-effort/issues/01-old.md')
-  await w('.archive/rounds/2026-09-01-r1/old-effort/assets/old-note.md') // 轮内成员：assets 随轮归档
-  await w('.archive/rounds/not-a-round/x.md')
-  await w('.archive/README.md', '| round-id | 主题 |\n|:--|:--|\n| `2026-09-01-r1` | 首轮 |\n')
-  await w('CONTEXT.md', '# 词汇表\n')
-  return root
+  await g('.archive/rounds/2026-09-01-r1/map.md', '# old map\n')
+  await g('.archive/rounds/2026-09-01-r1/old-effort/map.md') // effort 判据：子目录含 map/spec
+  await g('.archive/rounds/2026-09-01-r1/old-effort/issues/01-old.md')
+  await g('.archive/rounds/2026-09-01-r1/old-effort/assets/old-note.md') // 轮内成员：assets 随轮归档
+  await g('.archive/rounds/not-a-round/x.md')
+  await g('.archive/README.md', '| round-id | 主题 |\n|:--|:--|\n| `2026-09-01-r1` | 首轮 |\n')
+  await g('CONTEXT.md', '# 词汇表\n')
+  return { root, gov }
 }
 
 // 服务端哨兵值：无 effort 归属的根层件 from/group（lib/server.js 同值字面量）。
@@ -64,7 +81,8 @@ const ROOT = '\u0000root'
 const namesOf = (snap) => snap.files.map((f) => `${f.group === ROOT ? 'root' : f.group}/${f.name}`).sort()
 
 test('snapshot collects tracker root + efforts per the read contract', async () => {
-  const snap = await collectSnapshot(await fixture())
+  const { root, gov } = await fixture()
+  const snap = await collectSnapshot(root, null, gov)
   // efforts：tracker 根（含 map.md）+ wayfinder + spec-only；.plan 侧无 effort。
   assert.equal(snap.efforts.length, 3)
   assert.ok(snap.efforts.some((e) => e.dir.endsWith('/.scratch')))
@@ -108,7 +126,8 @@ test('snapshot collects tracker root + efforts per the read contract', async () 
 })
 
 test('round mode loads the archived round as a single tracker root', async () => {
-  const snap = await collectSnapshot(await fixture(), '2026-09-01-r1')
+  const { root, gov } = await fixture()
+  const snap = await collectSnapshot(root, '2026-09-01-r1', gov)
   // 轮根自身含 map.md → 它自己也是 effort；轮内 effort 子目录同判据收集。
   assert.equal(snap.efforts.length, 2)
   assert.ok(snap.efforts.some((e) => e.dir.endsWith('2026-09-01-r1')))
@@ -123,17 +142,22 @@ test('round mode loads the archived round as a single tracker root', async () =>
 })
 
 test('round id outside the date-prefix whitelist is rejected as traversal', async () => {
-  const root = await fixture()
-  await mkdir(join(root, '.archive', 'rounds', '..evil'), { recursive: true })
+  const { root, gov } = await fixture()
+  await mkdir(join(gov.governanceRoot, '.archive', 'rounds', '..evil'), { recursive: true })
   // 路由层用 ROUND_ID 白名单拦截；收集器本身只按调用方给的目录走——
   // 这里钉 collectSnapshot 对合法轮的行为，白名单拦截由路由层测试覆盖。
-  const snap = await collectSnapshot(root, '2026-09-01-r1')
+  const snap = await collectSnapshot(root, '2026-09-01-r1', gov)
   assert.ok(snap.efforts.length >= 1)
 })
 
 test('missing roots degrade to empty instead of throwing', async () => {
+  // 治理根存在但两个面都空（project 已建、还没落任何件）：容器降级为空，
+  // 不抛错——「project 存在但没内容」与「project 不存在」是两回事，后者由
+  // resolveGovernance 抛（见 governance-root.test.js）。
   const empty = await mkdtemp(join(tmpdir(), 'planview-empty-'))
-  const snap = await collectSnapshot(empty)
+  const emptyGov = { project: 'empty', wikiRoot: join(empty, 'wiki'), governanceRoot: join(empty, 'wiki', 'empty') }
+  await mkdir(emptyGov.governanceRoot, { recursive: true })
+  const snap = await collectSnapshot(empty, null, emptyGov)
   assert.deepEqual(snap.efforts, [])
   assert.deepEqual(snap.files, [])
   assert.deepEqual(snap.rounds, { ids: [], readmeRaw: null })
@@ -153,8 +177,8 @@ test('upsertFrontmatterKey updates in place, appends, and creates a head', () =>
 })
 
 test('roundtrip: collected file content round-trips through upsert on disk', async () => {
-  const root = await fixture()
-  const snap = await collectSnapshot(root)
+  const { root, gov } = await fixture()
+  const snap = await collectSnapshot(root, null, gov)
   const target = snap.files.find((f) => f.name === '01-a.md')
   const updated = upsertFrontmatterKey(target.content, 'session', 'session-x')
   assert.match(updated, /^---\ntype: task\nsession: session-x\n---/)

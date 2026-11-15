@@ -1,8 +1,11 @@
 /**
- * Plan view v2: reads the governance roots (.scratch/ — all efforts, tracker
- * layout + .plan/ — global only: approval/ & global qa/ledger, never an
- * effort), derives ticket status per the TRACKER-MARKDOWN
- * contract, and renders the tabbed surface:
+ * Plan view v2: reads two roots — the project repo's .scratch/ (all efforts,
+ * tracker layout) and the governance root's .plan/ (global only: approval/ &
+ * global qa/ledger, never an effort). The governance root lives in a separate
+ * wiki repo at <wiki root>/<project>/ (2026-11-15 split), resolved from the
+ * session cwd's git origin; .archive/, docs/adr/ and CONTEXT.md come from there
+ * too. Derives ticket status per the TRACKER-MARKDOWN contract, and renders the
+ * tabbed surface:
  *   总览 · 地图（Kanban / Table / Relation DAG ＋ map/spec/原型 正文子页）·
  *   待拍板 · 台账 · 缺陷 · 测例 · ADR · CONTEXT · 说明（2026-09-30 读取契约
  *   拍版；2026-10-04 拍板补待拍板并按 effort 子页序对齐两层顺序）
@@ -13,7 +16,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   snapshot, bindTicket, sessionAlive, sessionList, prototypeUrl,
-  type SessionScope, type SessionSummary, type Snapshot,
+  type Governance, type SessionScope, type SessionSummary, type Snapshot,
 } from './api'
 import { deliverDraft, isBridged } from './input-bridge'
 import { fileAddress, displayPath, sameAssetRef } from './file-path'
@@ -2102,6 +2105,9 @@ export function PlanView(props: { ctx: any; sessionId?: string }) {
   // 单目录加载原样复用），整页进入只读。
   const [rounds, setRounds] = useState<RoundInfo[]>([])
   const [round, setRound] = useState<string | null>(null)
+  // 治理根（2026-11-15 拍板 B）：治理件住独立 wiki 仓的 `<wikiRoot>/<project>/`，
+  // 服务端按会话 cwd 的 git origin 解析。客户端只标识、不切换。
+  const [governance, setGovernance] = useState<Governance | null>(null)
   const load = useCallback(async () => {
     setLoading(true); setError(null)
     try {
@@ -2109,12 +2115,18 @@ export function PlanView(props: { ctx: any; sessionId?: string }) {
       // 数据面 = 本插件服务端 /plan-view/snapshot（票 19 起与 better-sidebar 解耦）。
       const snap = await snapshot(sessionId, round ?? undefined)
       setCwd(prev => (prev === snap.cwd ? prev : snap.cwd))
+      setGovernance(snap.governance ?? null)
       const r = assemblePlanData(snap)
       if (r.efforts.length === 0 && r.tickets.length === 0 && r.adrs.length === 0 && r.assetFiles.length === 0) { setError('empty'); setLoading(false); return }
       setRounds(roundsOf(snap))
       setContextRaw(snap.contextRaw)
       setData(r)
-    } catch { setError('failed') } finally { setLoading(false) }
+    } catch (e) {
+      // 治理根解析失败是可预期的用户态（非 git 仓 / 无 origin / wiki 缺该
+      // project 目录），服务端回 409 带可读原因——原样呈现，不吞成「读取失败」。
+      const message = e instanceof Error ? e.message : String(e)
+      setError(/无法确定 project|wiki 仓中缺少/.test(message) ? `governance: ${message}` : 'failed')
+    } finally { setLoading(false) }
   }, [sessionId, round])
   const loadSessions = useCallback(() => {
     sessionList()
@@ -2247,9 +2259,26 @@ export function PlanView(props: { ctx: any; sessionId?: string }) {
     return <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, background: BG, color: '#888' }}>Loading…</div>
   }
   if (error || !data) {
+    // 治理根解析失败（2026-11-15 拍板 B）单独一档：这不是「目录里没东西」，
+    // 而是「定位不到这个工作区对应的 project」——提示必须指向 wiki 仓，
+    // 否则用户会去翻项目仓里早已迁走的 .plan/。
+    const governanceError = error?.startsWith('governance: ') === true
     return (
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, background: BG, color: '#888' }}>
-        <span>{round === null ? 'No .scratch/.plan found in current directory.' : `轮次 ${round} 读取失败（目录可能已被移动或删除）。`}</span>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, background: BG, color: '#888', padding: '0 24px', textAlign: 'center' }}>
+        {governanceError
+          ? (
+            <>
+              <span style={{ color: '#e8c9a0', fontSize: 13 }}>⚠️ 定位不到这个工作区对应的 project</span>
+              <span style={{ fontSize: 12, color: TEXT_DIM, maxWidth: 620, lineHeight: 1.7 }}>
+                {error.slice('governance: '.length)}
+              </span>
+              <span style={{ fontSize: 11, color: TEXT_FAINT, maxWidth: 620, lineHeight: 1.7 }}>
+                治理件（.plan / .archive / docs/adr / CONTEXT.md）已迁至独立 wiki 仓，按 project 分层；
+                视图以会话工作目录的 git origin 仓名定位 project。
+              </span>
+            </>
+          )
+          : <span>{round === null ? 'No .scratch/.plan found in current directory.' : `轮次 ${round} 读取失败（目录可能已被移动或删除）。`}</span>}
         {refreshBtn('⟳ 重新读取')} {/* 错误页保留文字：这里是唯一出路，纯符号读不出含义 */}
       </div>
     )
@@ -2361,6 +2390,18 @@ export function PlanView(props: { ctx: any; sessionId?: string }) {
         {/* The files change outside this view — another session writes them, or
             this one does. Re-reading is the only way to see that. */}
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
+          {/* project 标识（2026-11-15 拍板 B）：治理件住独立 wiki 仓，按 project 分层，
+              视图按工作区 git origin 自动定位——**只标识、不提供切换**（单一真相源：
+              要看别的 project 就在那个工作区的会话里开视图）。悬停给出 wiki 绝对路径，
+              排查「数据到底读的是哪份」时不用猜。 */}
+          {governance !== null && (
+            <span
+              title={`治理根：${governance.root}\n（project 由会话工作目录的 git origin 仓名确定；wiki 根 ${governance.wikiRoot}）`}
+              style={{ fontSize: 11, color: TEXT_DIM, fontFamily: 'ui-monospace,Menlo,monospace', padding: '2px 6px', border: `1px solid ${BORDER}`, borderRadius: 6, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+            >
+              📁 {governance.project}
+            </span>
+          )}
           {/* 字号（2026-10-02 用户需求）：只有百分比与加减号，不带「字号」和 A 字符
               ——按钮自带 title/aria-label 说明用途，视觉上不占位。
               根节点 zoom 让整个子树等比缩放（含本控件自身，故调大后控件也跟着

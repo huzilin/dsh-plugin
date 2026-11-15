@@ -18,9 +18,21 @@ interface SessionScope {
   cwd?: string
 }
 
+/**
+ * 治理根来源（2026-11-15 拍板 B：治理件迁独立 wiki 仓、按 project 分层）。
+ * 服务端按「会话 cwd → git origin → project → <wikiRoot>/<project>/」解析后回传，
+ * 客户端只做标识展示（**不提供切换**——视图永远只看本工作区对应的 project）。
+ */
+export interface Governance {
+  project: string
+  wikiRoot: string
+  root: string
+}
+
 /** One governance snapshot: everything the tab renders, in one response. */
 export interface Snapshot {
   cwd: string
+  governance: Governance
   efforts: { dir: string; mapRaw: string; specRaw: string | null; prototypes: { name: string; path: string }[] }[]
   files: { path: string; name: string; from: string; group: string; content: string }[]
   rounds: { ids: string[]; readmeRaw: string | null }
@@ -40,7 +52,11 @@ async function planView<T>(method: string, payload: Record<string, unknown>): Pr
   return parsed.value as T
 }
 
-/** Load the whole governance view in one request. cwd comes back server-resolved. */
+/**
+ * Load the whole governance view in one request. cwd comes back server-resolved.
+ * 治理根解析失败（非 git 仓 / 无 origin / wiki 下缺该 project 目录）时服务端回
+ * 409 + 可读原因，这里原样抛出——视图把它当用户态提示渲染，不是「加载失败」。
+ */
 export function snapshot(sessionId: string, round?: string): Promise<Snapshot> {
   return planView<Snapshot>('snapshot', round === undefined ? { sessionId } : { sessionId, round })
 }

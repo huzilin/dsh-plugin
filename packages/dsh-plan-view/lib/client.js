@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
 		Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 		let react = require("react");
 		let react_jsx_runtime = require("react/jsx-runtime");
-		//#region src/client/api.ts
+		// src/client/api.ts
 		async function planView(method, payload) {
 			const resp = await fetch(`/plan-view/${method}`, {
 				method: "POST",
@@ -17,7 +17,11 @@ window.__ModuleLoader__.load({
 			if (!resp.ok || parsed?.ok !== true) throw new Error(parsed?.error?.message ?? `HTTP ${resp.status}`);
 			return parsed.value;
 		}
-		/** Load the whole governance view in one request. cwd comes back server-resolved. */
+		/**
+		* Load the whole governance view in one request. cwd comes back server-resolved.
+		* 治理根解析失败（非 git 仓 / 无 origin / wiki 下缺该 project 目录）时服务端回
+		* 409 + 可读原因，这里原样抛出——视图把它当用户态提示渲染，不是「加载失败」。
+		*/
 		function snapshot(sessionId, round) {
 			return planView("snapshot", round === void 0 ? { sessionId } : {
 				sessionId,
@@ -67,8 +71,7 @@ window.__ModuleLoader__.load({
 		async function sessionAlive(sessionId) {
 			return (await sessionList()).find((s) => s.sessionId === sessionId);
 		}
-		//#endregion
-		//#region src/client/input-bridge.ts
+		// src/client/input-bridge.ts
 		/**
 		* 输入桥：把宿主输入区的草稿写入能力（setDraft）捕获成按钮可调用的 injector。
 		*
@@ -152,8 +155,7 @@ window.__ModuleLoader__.load({
 				return () => {};
 			}
 		}
-		//#endregion
-		//#region src/client/file-path.ts
+		// src/client/file-path.ts
 		/**
 		* 票面文件路径的两个纯函数：①按会话地址化（点击打开用）；②按工作区相对化
 		* （页面显示用）。抽出来是因为渲染点有十来个，各写一遍必然漂移；且本模块
@@ -216,13 +218,15 @@ window.__ModuleLoader__.load({
 			const rTail = r.split("/assets/").pop();
 			return tail !== void 0 && rTail === tail;
 		}
-		//#endregion
-		//#region src/client/PlanView.tsx
+		// src/client/PlanView.tsx
 		/**
-		* Plan view v2: reads the governance roots (.scratch/ — all efforts, tracker
-		* layout + .plan/ — global only: approval/ & global qa/ledger, never an
-		* effort), derives ticket status per the TRACKER-MARKDOWN
-		* contract, and renders the tabbed surface:
+		* Plan view v2: reads two roots — the project repo's .scratch/ (all efforts,
+		* tracker layout) and the governance root's .plan/ (global only: approval/ &
+		* global qa/ledger, never an effort). The governance root lives in a separate
+		* wiki repo at <wiki root>/<project>/ (2026-11-15 split), resolved from the
+		* session cwd's git origin; .archive/, docs/adr/ and CONTEXT.md come from there
+		* too. Derives ticket status per the TRACKER-MARKDOWN contract, and renders the
+		* tabbed surface:
 		*   总览 · 地图（Kanban / Table / Relation DAG ＋ map/spec/原型 正文子页）·
 		*   待拍板 · 台账 · 缺陷 · 测例 · ADR · CONTEXT · 说明（2026-09-30 读取契约
 		*   拍版；2026-10-04 拍板补待拍板并按 effort 子页序对齐两层顺序）
@@ -3901,12 +3905,14 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 			const [sessions, setSessions] = (0, react.useState)(() => /* @__PURE__ */ new Map());
 			const [rounds, setRounds] = (0, react.useState)([]);
 			const [round, setRound] = (0, react.useState)(null);
+			const [governance, setGovernance] = (0, react.useState)(null);
 			const load = (0, react.useCallback)(async () => {
 				setLoading(true);
 				setError(null);
 				try {
 					const snap = await snapshot(sessionId, round ?? void 0);
 					setCwd((prev) => prev === snap.cwd ? prev : snap.cwd);
+					setGovernance(snap.governance ?? null);
 					const r = assemblePlanData(snap);
 					if (r.efforts.length === 0 && r.tickets.length === 0 && r.adrs.length === 0 && r.assetFiles.length === 0) {
 						setError("empty");
@@ -3916,8 +3922,9 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 					setRounds(roundsOf(snap));
 					setContextRaw(snap.contextRaw);
 					setData(r);
-				} catch {
-					setError("failed");
+				} catch (e) {
+					const message = e instanceof Error ? e.message : String(e);
+					setError(/无法确定 project|wiki 仓中缺少/.test(message) ? `governance: ${message}` : "failed");
 				} finally {
 					setLoading(false);
 				}
@@ -4026,23 +4033,54 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				},
 				children: "Loading…"
 			});
-			if (error || !data) return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-				style: {
-					flex: 1,
-					display: "flex",
-					flexDirection: "column",
-					alignItems: "center",
-					justifyContent: "center",
-					gap: 10,
-					background: BG,
-					color: "#888"
-				},
-				children: [
-					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: round === null ? "No .scratch/.plan found in current directory." : `轮次 ${round} 读取失败（目录可能已被移动或删除）。` }),
-					refreshBtn("⟳ 重新读取"),
-					" "
-				]
-			});
+			if (error || !data) {
+				const governanceError = error?.startsWith("governance: ") === true;
+				return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+					style: {
+						flex: 1,
+						display: "flex",
+						flexDirection: "column",
+						alignItems: "center",
+						justifyContent: "center",
+						gap: 10,
+						background: BG,
+						color: "#888",
+						padding: "0 24px",
+						textAlign: "center"
+					},
+					children: [
+						governanceError ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)(react_jsx_runtime.Fragment, { children: [
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								style: {
+									color: "#e8c9a0",
+									fontSize: 13
+								},
+								children: "⚠️ 定位不到这个工作区对应的 project"
+							}),
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								style: {
+									fontSize: 12,
+									color: TEXT_DIM,
+									maxWidth: 620,
+									lineHeight: 1.7
+								},
+								children: error.slice(12)
+							}),
+							/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+								style: {
+									fontSize: 11,
+									color: TEXT_FAINT,
+									maxWidth: 620,
+									lineHeight: 1.7
+								},
+								children: "治理件（.plan / .archive / docs/adr / CONTEXT.md）已迁至独立 wiki 仓，按 project 分层； 视图以会话工作目录的 git origin 仓名定位 project。"
+							})
+						] }) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: round === null ? "No .scratch/.plan found in current directory." : `轮次 ${round} 读取失败（目录可能已被移动或删除）。` }),
+						refreshBtn("⟳ 重新读取"),
+						" "
+					]
+				});
+			}
 			const planDir = data.effortDir;
 			const readOnly = round !== null;
 			const selEffort = effortIdx >= 0 ? data.efforts[effortIdx] : void 0;
@@ -4229,49 +4267,68 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 								alignItems: "center",
 								gap: 6
 							},
-							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-								style: {
-									display: "flex",
-									alignItems: "center",
-									gap: 1,
-									padding: "2px 4px",
-									border: `1px solid ${BORDER}`,
-									borderRadius: 6,
-									background: "transparent"
-								},
-								children: [
-									/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-										type: "button",
-										onClick: () => stepFontScale(-1),
-										disabled: fontScale === FONT_SCALES[0],
-										title: "缩小字号",
-										"aria-label": "缩小字号",
-										style: fontBtn(fontScale === FONT_SCALES[0]),
-										children: "−"
-									}),
-									/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-										title: "当前字号（整页等比缩放）",
-										"aria-live": "polite",
-										style: {
-											fontSize: 10.5,
-											color: TEXT_DIM,
-											minWidth: 30,
-											textAlign: "center",
-											fontVariantNumeric: "tabular-nums"
-										},
-										children: [Math.round(fontScale * 100), "%"]
-									}),
-									/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-										type: "button",
-										onClick: () => stepFontScale(1),
-										disabled: fontScale === FONT_SCALES[FONT_SCALES.length - 1],
-										title: "放大字号",
-										"aria-label": "放大字号",
-										style: fontBtn(fontScale === FONT_SCALES[FONT_SCALES.length - 1]),
-										children: "+"
-									})
-								]
-							}), refreshBtn()]
+							children: [
+								governance !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+									title: `治理根：${governance.root}\n（project 由会话工作目录的 git origin 仓名确定；wiki 根 ${governance.wikiRoot}）`,
+									style: {
+										fontSize: 11,
+										color: TEXT_DIM,
+										fontFamily: "ui-monospace,Menlo,monospace",
+										padding: "2px 6px",
+										border: `1px solid ${BORDER}`,
+										borderRadius: 6,
+										maxWidth: 220,
+										overflow: "hidden",
+										textOverflow: "ellipsis",
+										whiteSpace: "nowrap"
+									},
+									children: ["📁 ", governance.project]
+								}),
+								/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+									style: {
+										display: "flex",
+										alignItems: "center",
+										gap: 1,
+										padding: "2px 4px",
+										border: `1px solid ${BORDER}`,
+										borderRadius: 6,
+										background: "transparent"
+									},
+									children: [
+										/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => stepFontScale(-1),
+											disabled: fontScale === FONT_SCALES[0],
+											title: "缩小字号",
+											"aria-label": "缩小字号",
+											style: fontBtn(fontScale === FONT_SCALES[0]),
+											children: "−"
+										}),
+										/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+											title: "当前字号（整页等比缩放）",
+											"aria-live": "polite",
+											style: {
+												fontSize: 10.5,
+												color: TEXT_DIM,
+												minWidth: 30,
+												textAlign: "center",
+												fontVariantNumeric: "tabular-nums"
+											},
+											children: [Math.round(fontScale * 100), "%"]
+										}),
+										/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => stepFontScale(1),
+											disabled: fontScale === FONT_SCALES[FONT_SCALES.length - 1],
+											title: "放大字号",
+											"aria-label": "放大字号",
+											style: fontBtn(fontScale === FONT_SCALES[FONT_SCALES.length - 1]),
+											children: "+"
+										})
+									]
+								}),
+								refreshBtn()
+							]
 						})]
 					}),
 					round !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
@@ -7224,8 +7281,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				})]
 			});
 		}
-		//#endregion
-		//#region src/client/plan-icon.tsx
+		// src/client/plan-icon.tsx
 		/**
 		* Plan 的共用标识：官方侧边栏票 kind、定义 id 与图标。
 		*
@@ -7285,8 +7341,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				]
 			});
 		}
-		//#endregion
-		//#region src/client/entry-button.tsx
+		// src/client/entry-button.tsx
 		/** 本入口在会话头部那一排里的位置：排在底部面板开关（10）之后、状态类控件之前。 */
 		const ENTRY_ORDER = 50;
 		/** 按钮样式：跟随头部其它图标控件的观感（继承文字色、无边框、悬停给一点底色）。 */
@@ -7342,8 +7397,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				} })
 			}, PlanEntryButton));
 		}
-		//#endregion
-		//#region src/client/index.tsx
+		// src/client/index.tsx
 		const inject = [
 			"slots",
 			"sidebarRight",
@@ -7390,7 +7444,6 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				sessionId
 			});
 		}
-		//#endregion
 		exports.apply = apply;
 		exports.inject = inject;
 		return module.exports;

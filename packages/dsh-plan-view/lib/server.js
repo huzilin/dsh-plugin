@@ -22,10 +22,23 @@
  *     历史轮快照不含（ADR 非轮成员）。
  *   - `.plan` 根下没有任何 effort（2026-09-29 拍板）：effortScan=false。
  *
+ * 治理根（2026-11-15 拍板「B 硬切」）——本文件最大的结构变更：
+ *   治理件（`.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md`）**不再住在项目仓**，
+ *   统一住独立 wiki 仓的 `<wikiRoot>/<project>/` 下；项目仓只留 `.scratch/`
+ *   （effort 工作面）。project 名 = 会话 cwd 的 git `origin` remote 末段去 `.git`。
+ *   解析链：cwd → git origin → project → `<wikiRoot>/<project>/`。
+ *   **硬切无回落**：解析不到 project、或 wiki 下无该 project 目录，直接报错
+ *   （不静默读仓内旧目录——错数据比报错更糟，同 cwdOf 的原则）。
+ *   `wikiRoot` 取环境变量 `DSH_PLAN_WIKI_ROOT`，未设则 `~/workdir/my-wiki`。
+ *   `.scratch/` 留在项目仓的理由：它是「正在做的工作面」，随代码走、随分支切；
+ *   治理件是「做完的账」，跨仓共管、可跨机查阅。
+ *
  * Node half 仍不 import 任何 react / 浏览器模块。
  */
 import { opendir, readFile, realpath, writeFile, rename, rm } from 'node:fs/promises'
 import { join, isAbsolute } from 'node:path'
+import { homedir } from 'node:os'
+import { execFile } from 'node:child_process'
 
 export const name = 'dsh-plan-view'
 
@@ -63,6 +76,67 @@ const ROUND_ID = /^\d{4}-\d{2}-\d{2}/
 const ROOT_GROUP = '\u0000root'
 
 const isMd = (name) => name.endsWith('.md')
+
+// ─── 治理根解析（2026-11-15 拍板 B：wiki 独立仓 + project 层级）──────────────────
+
+/**
+ * wiki 仓根：环境变量优先（部署/多机各自指自己的 clone），缺省
+ * `~/workdir/my-wiki`（当前唯一 clone 的位置）。**不做存在性兜底**——读不到
+ * 由调用方报错，静默换根会让视图指向用户不知道的目录。
+ */
+export function wikiRoot(env = process.env) {
+  const configured = env.DSH_PLAN_WIKI_ROOT
+  return configured !== undefined && configured !== '' ? configured : join(homedir(), 'workdir', 'my-wiki')
+}
+
+/**
+ * git remote URL → project 名：末段去 `.git`。`git@host:org/repo.git`、
+ * `https://host/org/repo`、`ssh://host/org/repo.git` 三种形态都落在末段上，
+ * 故只按分隔符取尾段。取不到（空串/只有斜杠）返回 null。
+ */
+export function projectOfRemote(url) {
+  const trimmed = String(url ?? '').trim().replace(/\/+$/, '')
+  if (trimmed === '') return null
+  const last = trimmed.split(/[/:]/).pop() ?? ''
+  const name = last.replace(/\.git$/i, '').trim()
+  return name === '' ? null : name
+}
+
+/**
+ * 读 cwd 的 `origin` remote URL。cwd 不在 git 仓内、或没有 origin → null
+ *（调用方据此报「无法确定 project」）。git 缺失同样 null——这不是致命错误，
+ * 只是解析不出来。
+ */
+export function gitOriginUrl(cwd) {
+  return new Promise((resolve) => {
+    execFile('git', ['-C', cwd, 'remote', 'get-url', 'origin'], { timeout: 4000 }, (error, stdout) => {
+      if (error !== null && error !== undefined) { resolve(null); return }
+      const url = String(stdout).trim()
+      resolve(url === '' ? null : url)
+    })
+  })
+}
+
+/**
+ * 会话 cwd → 治理根。返回 `{ project, wikiRoot, governanceRoot }`；
+ * 解析不出 project（非 git 仓 / 无 origin）或 wiki 下无该 project 目录时抛错。
+ *
+ * **硬切（拍板 B）**：没有「回落项目仓内 .plan」的分支——项目仓的 .plan 已是
+ * 历史残留，回落到它等于让视图展示一份没人再维护的账。
+ */
+export async function resolveGovernance(cwd, options = {}) {
+  const root = options.wikiRoot ?? wikiRoot()
+  const project = options.project ?? projectOfRemote(await gitOriginUrl(cwd))
+  if (project === null) {
+    throw new Error(`无法确定 project：${cwd} 不是 git 仓或没有 origin remote（治理根按 origin 仓名定位）`)
+  }
+  const governanceRoot = join(root, project)
+  const entries = await listDir(governanceRoot)
+  if (entries === null) {
+    throw new Error(`wiki 仓中缺少 project "${project}" 的目录：${governanceRoot}（先在 ${root} 下建立它并迁入治理件）`)
+  }
+  return { project, wikiRoot: root, governanceRoot }
+}
 
 // ─── fs 原语（单层列目录，容缺）───────────────────────────────────────────────
 
@@ -168,22 +242,29 @@ async function collectRoot(planDir, effortScan) {
 }
 
 /**
- * 一次快照：round=null 看现行双根（`.scratch/` + `.plan/` 合并），round=轮 id
- * 看 `.archive/rounds/<id>/` 单根（它就是当时 `.scratch/` 的快照，effortScan=true）。
+ * 一次快照：round=null 看现行面——项目仓的 `.scratch/`（工作面）＋ 治理根的
+ * `.plan/`（治理件）；round=轮 id 看治理根的 `.archive/rounds/<id>/` 单根
+ *（它就是当时 `.scratch/` 的快照，effortScan=true）。
+ *
+ * 2026-11-15 拍板 B 后，`.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md` 全部
+ * 从治理根读，只有 `.scratch/` 仍读会话 cwd。治理根由 resolveGovernance 解析
+ *（解析失败即抛，无仓内回落）。
  */
-export async function collectSnapshot(cwd, round = null) {
+export async function collectSnapshot(cwd, round = null, governance = null) {
+  const gov = governance ?? await resolveGovernance(cwd)
   const roots = round === null
     ? [
         { dir: join(cwd, '.scratch'), effortScan: true },
-        { dir: join(cwd, '.plan'), effortScan: false },
+        { dir: join(gov.governanceRoot, '.plan'), effortScan: false },
       ]
-    : [{ dir: join(cwd, '.archive', 'rounds', round), effortScan: true }]
+    : [{ dir: join(gov.governanceRoot, '.archive', 'rounds', round), effortScan: true }]
 
   const parts = (await Promise.all(roots.map((r) => collectRoot(r.dir, r.effortScan)))).filter((p) => p !== null)
   // ADR 全局展示层（2026-09-30 拍板）：现行面才有——历史轮是 .scratch 快照，
   // ADR 属知识层非轮成员，混进轮视图会把「当时」与「现在」搅在一起。
+  // 2026-11-15 起随治理件迁入 wiki 仓的 project 层（`<gov>/docs/adr/`）。
   if (round === null) {
-    const adrTree = await listDir(join(cwd, 'docs', 'adr'))
+    const adrTree = await listDir(join(gov.governanceRoot, 'docs', 'adr'))
     const adrFiles = (adrTree ?? [])
       .filter((e) => !e.isDir && isMd(e.name) && ADR_FILE.test(e.name))
       .map((f) => ({ file: f, from: ROOT_GROUP, group: 'adr' }))
@@ -205,33 +286,55 @@ export async function collectSnapshot(cwd, round = null) {
   })))
 
   // 历史轮清单 + 轮次索引 README（读不到给 null，客户端空态）。
-  const roundsDir = await listDir(join(cwd, '.archive', 'rounds'))
+  const roundsDir = await listDir(join(gov.governanceRoot, '.archive', 'rounds'))
   const ids = (roundsDir ?? [])
     .filter((e) => e.isDir && ROUND_ID.test(e.name))
     .map((e) => e.name)
     .sort()
     .reverse() // 新轮在前
-  const readmeRaw = await readText(join(cwd, '.archive', 'README.md'))
+  const readmeRaw = await readText(join(gov.governanceRoot, '.archive', 'README.md'))
 
   return {
     cwd,
+    // 治理根来源（2026-11-15 拍板）：客户端头部显示 project 名与 wiki 路径，
+    // 让「这份数据来自哪个 project」始终可见（不可切换，只标识）。
+    governance: { project: gov.project, wikiRoot: gov.wikiRoot, root: gov.governanceRoot },
     efforts: parts.flatMap((p) => p.efforts),
     files: fileContents,
     rounds: { ids, readmeRaw },
-    contextRaw: (await readText(join(cwd, 'CONTEXT.md'))) ?? '',
+    contextRaw: (await readText(join(gov.governanceRoot, 'CONTEXT.md'))) ?? '',
   }
 }
 
 /**
- * 原型预览路径围栏（2026-10-04 票 24）：realpath 后必须仍落会话 cwd 内，
- * 且命中 effort 原型形状（任意 `/prototype/` 目录段下的单层 .html 文件——
- * 现行 `.scratch/<effort>/prototype/` 与历史轮 `.archive/rounds/<id>/…/prototype/`
- * 都放行，其余一律拒）。返回 null = 放行；返回字符串 = 拒因。
+ * 原型预览路径围栏（2026-10-04 票 24；2026-11-15 拍板 B 扩围栏）：
+ * realpath 后必须落**允许根之内**——项目仓 cwd（现行 `.scratch/<effort>/prototype/`）
+ * 或治理根（历史轮 `<gov>/.archive/rounds/<id>/…/prototype/`，随治理件迁入 wiki）——
+ * 且命中 effort 原型形状（任意 `/prototype/` 目录段下的单层 .html 文件）。
+ * 其余一律拒。返回 null = 放行；返回字符串 = 拒因。
+ *
+ * @param realCwd - 项目仓根（realpath 后）
+ * @param realPath - 待预览文件（realpath 后）
+ * @param realGov - 治理根（realpath 后）；缺省时只放行 cwd 内（单根调用方/旧测例）
  */
-export function prototypePathError(realCwd, realPath) {
-  if (!(realPath === realCwd || realPath.startsWith(`${realCwd}/`))) return `path "${realPath}" is outside workspace`
+export function prototypePathError(realCwd, realPath, realGov) {
+  const inside = (root) => root !== undefined && root !== null && root !== ''
+    && (realPath === root || realPath.startsWith(`${root}/`))
+  if (!inside(realCwd) && !inside(realGov)) return `path "${realPath}" is outside workspace`
   if (!/\/prototype\/[^/]+\.html$/.test(realPath)) return `path "${realPath}" is not an effort prototype html`
   return null
+}
+
+/**
+ * 写围栏（2026-11-15 拍板 B）：票面写回允许落 cwd 内 **或** 治理根内——
+ * 审批档/台账迁进 wiki 后仍要能从视图翻标。**只放开解析出的那一个治理根**，
+ * 不放开 wiki 全根，跨 project 写入仍在围栏外。返回 null = 放行。
+ */
+export function writePathError(realCwd, realPath, realGov) {
+  const inside = (root) => root !== undefined && root !== null && root !== ''
+    && (realPath === root || realPath.startsWith(`${root}/`))
+  if (inside(realCwd) || inside(realGov)) return null
+  return `path "${realPath}" is outside workspace`
 }
 
 /**
@@ -307,6 +410,16 @@ export function apply(ctx) {
     if (cwd === null) throw new Error(`session "${sessionId}" has no resolvable working directory`)
     return cwd
   }
+  // 治理根解析失败（非 git 仓 / 无 origin / wiki 下无该 project）是**可预期的
+  // 用户态**，不是服务端故障：回 409 + 原文错误信息，客户端据此渲染可读提示，
+  // 而不是一个笼统的 500。
+  const governanceOf = async (cwd) => {
+    try {
+      return { ok: true, value: await resolveGovernance(cwd) }
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : String(error) }
+    }
+  }
 
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
@@ -316,7 +429,7 @@ export function apply(ctx) {
       const method = new URL(req.url ?? '/', 'http://dsh.internal').pathname
       // 原型预览（2026-10-04 票 24）：唯一的 GET 面——iframe src 直接指它，
       // fragment（#variant=…）归文档内切换器管。fence 照跑；路径围栏见
-      // prototypePathError（cwd 内 + effort 原型形状，任意文件读拦死）。
+      // prototypePathError（cwd 内 或 治理根内 + effort 原型形状，任意文件读拦死）。
       if (req.method === 'GET' && method === '/plan-view/prototype') {
         const url = new URL(req.url ?? '/', 'http://dsh.internal')
         const filePath = url.searchParams.get('path') ?? ''
@@ -325,9 +438,16 @@ export function apply(ctx) {
           if (!isAbsolute(filePath)) throw new Error('missing or invalid "path"')
           const cwd = await cwdOf(ctx, sessionId)
           if (cwd === null) throw new Error(`session "${sessionId}" has no resolvable working directory`)
+          const gov = await governanceOf(cwd)
           const [realCwd, realPath] = await Promise.all([realpath(cwd), realpath(filePath)])
-          const rejected = prototypePathError(realCwd, realPath)
-          if (rejected !== null) { writeJson(res, 403, { ok: false, error: { message: rejected } }); return }
+          // 治理根解析失败时只放行 cwd 内（历史轮原型在 wiki 下，那时会 403——
+          // 报错信息比「预览打不开」更能定位问题，故把解析失败原因一并带上）。
+          const realGov = gov.ok ? await realpath(gov.value.governanceRoot).catch(() => null) : null
+          const rejected = prototypePathError(realCwd, realPath, realGov)
+          if (rejected !== null) {
+            writeJson(res, 403, { ok: false, error: { message: gov.ok ? rejected : `${rejected}；${gov.message}` } })
+            return
+          }
           const html = await readFile(realPath, 'utf8')
           res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
           res.end(html)
@@ -345,7 +465,9 @@ export function apply(ctx) {
           if (round !== undefined && round !== null && (typeof round !== 'string' || !ROUND_ID.test(round))) {
             throw new Error('invalid "round"')
           }
-          writeJson(res, 200, { ok: true, value: await collectSnapshot(cwd, round ?? null) })
+          const gov = await governanceOf(cwd)
+          if (!gov.ok) { writeJson(res, 409, { ok: false, error: { message: gov.message } }); return }
+          writeJson(res, 200, { ok: true, value: await collectSnapshot(cwd, round ?? null, gov.value) })
           return
         }
         if (method === '/plan-view/write') {
@@ -355,12 +477,12 @@ export function apply(ctx) {
             throw new Error('missing or invalid "path"/"key"/"value"')
           }
           if (!isAbsolute(path)) throw new Error('"path" must be absolute')
-          // 围栏：票面路径 realpath 后必须仍落会话 cwd 内（低频单次，不吝 realpath）。
+          // 围栏：票面路径 realpath 后必须落 cwd 内或治理根内（低频单次，不吝 realpath）。
+          const gov = await governanceOf(cwd)
           const [realCwd, realPath] = await Promise.all([realpath(cwd), realpath(path)])
-          if (!(realPath === realCwd || realPath.startsWith(`${realCwd}/`))) {
-            writeJson(res, 403, { ok: false, error: { message: `path "${path}" is outside workspace` } })
-            return
-          }
+          const realGov = gov.ok ? await realpath(gov.value.governanceRoot).catch(() => null) : null
+          const rejected = writePathError(realCwd, realPath, realGov)
+          if (rejected !== null) { writeJson(res, 403, { ok: false, error: { message: rejected } }); return }
           const raw = await readFile(realPath, 'utf8')
           const tmp = `${realPath}.dsh-plan-view-tmp-${process.pid}`
           try {
