@@ -4,7 +4,7 @@ description: "Implement a specification in code."
 disable-model-invocation: true
 ---
 
-> **路径基准（2026-11-15 起）**：本文件里的 `.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md` 一律相对**治理根**（wiki 仓的 `<wiki 根>/<project>/`）解析；`.scratch/` 相对**项目仓根**（会话 cwd）。识别链与硬切纪律见 `plan-protocol` §〇。
+> **路径基准（2026-11-15 起）**：本文件里的 `.scratch/`、`.plan/`、`.archive/`、`docs/`、`CONTEXT.md` **一律相对治理根**（wiki 仓的 `<wiki 根>/<project>/`）解析。会话 cwd（项目仓）只是定位 project 的 git 面，不是 plan 文件的落点。识别链与硬切纪律见 `plan-protocol` §〇。
 
 You have been provided a spec. This spec should have tickets associated with it, describing how to implement the spec.
 
@@ -51,7 +51,7 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 9. Mark the PR as ready for review.
 
-10. Clean up all **implementer subagent** worktrees. Before finishing, confirm every ticket's file reflects what happened — no ticket left `open`/`claimed` whose work is in the PR, and no acceptance box ticked on evidence you cannot point at. Then close the pass with plan-lint: run `bash <this skill's directory>/scripts/plan-lint.sh <repo>/.scratch <治理根>/.plan` (pass whichever of the two exists — `.scratch` is in the project repo, `.plan` in the wiki governance root; injected into this skill at install time from the plan skill family) — zero findings, or fix what it finds before reporting done. Check [11] also asserts the effort's closed approvals have semantica decisions — and implementation-time choices that changed the spec（ratified deviations, verdict corrections, migration numbering / ledger alignment, review-fix dispositions）are decisions too: `record_decision` them **before** the lint（`scenario` with the effort slug, `linked_to` the ruling that caused them）and read them back to confirm; the report lists the decision ids.
+10. Clean up all **implementer subagent** worktrees. Before finishing, confirm every ticket's file reflects what happened — no ticket left `open`/`claimed` whose work is in the PR, and no acceptance box ticked on evidence you cannot point at. Then close the pass with plan-lint: run `bash <this skill's directory>/scripts/plan-lint.sh <治理根>/.scratch <治理根>/.plan` (both live under the same wiki governance root; pass whichever exists; injected into this skill at install time from the plan skill family) — zero findings, or fix what it finds before reporting done. Check [11] also asserts the effort's closed approvals have semantica decisions — and implementation-time choices that changed the spec（ratified deviations, verdict corrections, migration numbering / ledger alignment, review-fix dispositions）are decisions too: `record_decision` them **before** the lint（`scenario` with the effort slug, `linked_to` the ruling that caused them）and read them back to confirm; the report lists the decision ids.
 
 ## When this flow does not fit
 

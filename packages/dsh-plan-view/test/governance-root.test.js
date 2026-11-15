@@ -84,16 +84,16 @@ test('resolveGovernance reports an unusable cwd instead of guessing a project', 
   await assert.rejects(() => resolveGovernance(repo), /无法确定 project/)
 })
 
-// ─── collectSnapshot：治理件全在 wiki，.scratch 仍在项目仓 ──────────────────
+// ─── collectSnapshot：全部 plan 产物都在 wiki 的 project 层 ──────────────────
 
-test('collectSnapshot reads .plan/.archive/docs/adr/CONTEXT from the governance root', async () => {
+test('collectSnapshot reads .scratch/.plan/.archive/docs/CONTEXT from the governance root', async () => {
   const wiki = await mkdtemp(join(tmpdir(), 'planview-wiki-'))
   const repo = await mkdtemp(join(tmpdir(), 'planview-repo-'))
   const gov = join(wiki, 'my-proj')
 
-  // 工作面（项目仓）：effort 仍在这里。
-  await w(repo, '.scratch/wayfinder/map.md', '# map\n')
-  await w(repo, '.scratch/wayfinder/issues/01-a.md', '---\ntype: task\n---\n# 01\n')
+  // 工作面也在 wiki（2026-11-15 二次拍板：.scratch 一并迁入）。
+  await w(gov, '.scratch/wayfinder/map.md', '# map\n')
+  await w(gov, '.scratch/wayfinder/issues/01-a.md', '---\ntype: task\n---\n# 01\n')
 
   // 治理件（wiki 的 project 层）：审批档、台账、qa、ADR、CONTEXT、归档轮。
   await w(gov, '.plan/approval/待拍板-a-20260930.md', '---\nstatus: pending\n---\n')
@@ -104,16 +104,18 @@ test('collectSnapshot reads .plan/.archive/docs/adr/CONTEXT from the governance 
   await w(gov, '.archive/rounds/2026-09-01-r1/map.md', '# old map\n')
   await w(gov, '.archive/README.md', '| round-id | 主题 |\n|:--|:--|\n| `2026-09-01-r1` | 首轮 |\n')
 
-  // 项目仓里的 .plan 是历史残留：硬切后**不得**被读进来（否则同一份账两处真相）。
+  // 项目仓里的 .plan/.scratch/CONTEXT 是历史残留：硬切后**一条都不得**被读进来
+  // （否则同一份账两处真相）。
   await w(repo, '.plan/approval/待拍板-stale.md', '---\nstatus: pending\n---\n')
+  await w(repo, '.scratch/stale-effort/map.md', '# 仓内残留图\n')
   await w(repo, 'CONTEXT.md', '# 项目仓旧词表\n')
 
   const snap = await collectSnapshot(repo, null, await resolveGovernance(repo, { wikiRoot: wiki, project: 'my-proj' }))
 
   assert.deepEqual(snap.governance, { project: 'my-proj', wikiRoot: wiki, root: gov })
-  // 工作面来自项目仓
+  // 工作面也来自 wiki
   assert.equal(snap.efforts.length, 1)
-  assert.ok(snap.efforts[0].dir.startsWith(join(repo, '.scratch')))
+  assert.ok(snap.efforts[0].dir.startsWith(join(gov, '.scratch')))
   // 治理件来自 wiki
   assert.equal(snap.contextRaw, '# 词汇表\n')
   assert.deepEqual(snap.rounds.ids, ['2026-09-01-r1'])
@@ -121,8 +123,9 @@ test('collectSnapshot reads .plan/.archive/docs/adr/CONTEXT from the governance 
   assert.ok(paths.includes(join(gov, '.plan/approval/待拍板-a-20260930.md')))
   assert.ok(paths.includes(join(gov, '.plan/ledger/L1.md')))
   assert.ok(paths.includes(join(gov, 'docs/adr/0007-adr-storage.md')))
-  // 残留的仓内 .plan/CONTEXT 一条都不进来
+  // 残留的仓内 .plan/.scratch/CONTEXT 一条都不进来
   assert.ok(!paths.some(p => p.startsWith(join(repo, '.plan'))))
+  assert.ok(!paths.some(p => p.startsWith(join(repo, '.scratch'))))
   assert.ok(!paths.some(p => p === join(repo, 'CONTEXT.md')))
   // ADR 组与审批组的分流不变
   assert.equal(snap.files.find(f => f.group === 'adr')?.name, '0007-adr-storage.md')
@@ -140,31 +143,31 @@ test('collectSnapshot reads a historical round from the wiki archive root', asyn
   assert.ok(snap.efforts.every(e => e.dir.startsWith(join(gov, '.archive'))))
 })
 
-// ─── 围栏：cwd 或 治理根，跨 project 仍拒 ───────────────────────────────────
+// ─── 围栏：只有治理根，跨 project 仍拒 ─────────────────────────────────────
 
-test('prototypePathError admits cwd and governance root, rejects everything else', () => {
-  const cwd = '/work/repo'
+test('prototypePathError admits only the governance root', () => {
   const gov = '/work/my-wiki/my-proj'
-  // 现行 effort 原型在项目仓
-  assert.equal(prototypePathError(cwd, '/work/repo/.scratch/e1/prototype/flow.html', gov), null)
-  // 历史轮原型随治理件迁进 wiki
-  assert.equal(prototypePathError(cwd, '/work/my-wiki/my-proj/.archive/rounds/2026-09-01-r1/e1/prototype/flow.html', gov), null)
+  // 现行 effort 原型与历史轮原型现在都在治理根下
+  assert.equal(prototypePathError('/work/my-wiki/my-proj/.scratch/e1/prototype/flow.html', gov), null)
+  assert.equal(prototypePathError('/work/my-wiki/my-proj/.archive/rounds/2026-09-01-r1/e1/prototype/flow.html', gov), null)
   // 形状/位置都不对
-  assert.match(prototypePathError(cwd, '/etc/passwd', gov), /outside workspace/)
-  assert.match(prototypePathError(cwd, '/work/my-wiki/other-proj/.archive/rounds/r/e/prototype/x.html', gov), /outside workspace/)
-  assert.match(prototypePathError(cwd, '/work/my-wiki/my-proj/.scratch/e1/spec.md', gov), /not an effort prototype/)
-  // 治理根未知时只放行 cwd 内（单根调用方/旧调用形态仍成立）
-  assert.equal(prototypePathError(cwd, '/work/repo/.scratch/e1/prototype/flow.html'), null)
-  assert.match(prototypePathError(cwd, '/work/my-wiki/my-proj/x/prototype/y.html'), /outside workspace/)
+  assert.match(prototypePathError('/etc/passwd', gov), /outside workspace/)
+  // 项目仓里的残留 .scratch 不再是合法读面
+  assert.match(prototypePathError('/work/repo/.scratch/e1/prototype/flow.html', gov), /outside workspace/)
+  assert.match(prototypePathError('/work/my-wiki/other-proj/.archive/rounds/r/e/prototype/x.html', gov), /outside workspace/)
+  assert.match(prototypePathError('/work/my-wiki/my-proj/.scratch/e1/spec.md', gov), /not an effort prototype/)
+  // 治理根未知（null）= 一切拒
+  assert.match(prototypePathError('/work/my-wiki/my-proj/.scratch/e1/prototype/flow.html', null), /outside workspace/)
 })
 
-test('writePathError admits cwd and governance root but not sibling projects', () => {
-  const cwd = '/work/repo'
+test('writePathError admits only the governance root, not sibling projects', () => {
   const gov = '/work/my-wiki/my-proj'
-  assert.equal(writePathError(cwd, '/work/repo/.scratch/e1/issues/01.md', gov), null)
-  assert.equal(writePathError(cwd, '/work/my-wiki/my-proj/.plan/approval/待拍板-a.md', gov), null)
+  assert.equal(writePathError('/work/my-wiki/my-proj/.scratch/e1/issues/01.md', gov), null)
+  assert.equal(writePathError('/work/my-wiki/my-proj/.plan/approval/待拍板-a.md', gov), null)
   // 兄弟 project 是另一个治理根：跨 project 写仍在围栏外。
-  assert.match(writePathError(cwd, '/work/my-wiki/other/.plan/approval/x.md', gov), /outside workspace/)
+  assert.match(writePathError('/work/my-wiki/other/.plan/approval/x.md', gov), /outside workspace/)
+  // 项目仓 cwd 不再是合法写面（全量迁移后那里没有 plan 产物）
+  assert.match(writePathError('/work/repo/.scratch/e1/issues/01.md', gov), /outside workspace/)
   // 只共享前缀的路径不是内部路径
-  assert.match(writePathError(cwd, '/work/repo-2/x.md', gov), /outside workspace/)
+  assert.match(writePathError('/work/my-wiki/my-proj-2/x.md', gov), /outside workspace/)
 })

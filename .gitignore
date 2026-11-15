@@ -5,6 +5,13 @@ dist/
 .pnpm-store/
 # Local scratch: holds a copy of another repo's .plan for plugin testing.
 .plan-view-test/
+# plan 产物已全部迁至 wiki 仓（2026-11-15 拍板）；这几个名字在本仓出现即迁移前残留，
+# 拦住它们防止旧工作树里的副本又被提交回来。
+.scratch/
+.plan/
+.archive/
+CONTEXT.md
+docs/
 # 本机缓存/运行态与归档留证（2026-09-24 拍板）
 .DS_Store
 .zvec-grep/

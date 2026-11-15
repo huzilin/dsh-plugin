@@ -4,7 +4,7 @@ description: Reconcile `.scratch/` tickets with what actually shipped — read e
 disable-model-invocation: true
 ---
 
-> **路径基准（2026-11-15 起）**：本文件里的 `.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md` 一律相对**治理根**（wiki 仓的 `<wiki 根>/<project>/`）解析；`.scratch/` 相对**项目仓根**（会话 cwd）。识别链与硬切纪律见 `plan-protocol` §〇。
+> **路径基准（2026-11-15 起）**：本文件里的 `.scratch/`、`.plan/`、`.archive/`、`docs/`、`CONTEXT.md` **一律相对治理根**（wiki 仓的 `<wiki 根>/<project>/`）解析。会话 cwd（项目仓）只是定位 project 的 git 面，不是 plan 文件的落点。识别链与硬切纪律见 `plan-protocol` §〇。
 
 **本 skill 是 plan 流程的环节之一（落地链收尾对账）。** 它在流程中的位置、回写两时机的约定、与 implement* 的分工，见 `plan-protocol` skill（公共协议层）。
 
@@ -16,7 +16,7 @@ This skill closes that loop. It is the fourth step of the lifecycle the plan vie
 
 ## Process
 
-1. **Run the drift lint first.** The lint script ships inside the `plan-approve` skill's package and is injected here at install time: `bash <this skill's directory>/scripts/plan-lint.sh <repo>/.scratch <治理根>/.plan` (resolve the directory from where you loaded this SKILL.md; pass whichever of the two exists — `.scratch/` holds the trackers and lives in the project repo, `.plan/` the approvals and lives in the wiki governance root). It catches the structural problems that make reconciliation unreliable: a ticket id with more than one home, a directory holding `issues/` with no `map.md` (nor `spec.md`), document-header violations, an exhausted effort whose spec carries no supersession mark. Fix or report those before reading tickets — a ticket that cannot be found cannot be reconciled. If the script is missing, the skill install itself is broken — report that drift, do not silently degrade to a manual check.
+1. **Run the drift lint first.** The lint script ships inside the `plan-approve` skill's package and is injected here at install time: `bash <this skill's directory>/scripts/plan-lint.sh <治理根>/.scratch <治理根>/.plan` (resolve the directory from where you loaded this SKILL.md; both live under the same wiki governance root — `.scratch/` holds the trackers, `.plan/` the approvals — pass whichever exists). It catches the structural problems that make reconciliation unreliable: a ticket id with more than one home, a directory holding `issues/` with no `map.md` (nor `spec.md`), document-header violations, an exhausted effort whose spec carries no supersession mark. Fix or report those before reading tickets — a ticket that cannot be found cannot be reconciled. If the script is missing, the skill install itself is broken — report that drift, do not silently degrade to a manual check.
 
 2. **Collect the open tickets.** Every ticket file under `.scratch/` whose `**Status:**` line is not yet `resolved`, plus any marked `resolved` whose acceptance boxes are still empty. The second group matters as much as the first: "done with nothing ticked" is the common shape of work that shipped but was never recorded, and it is exactly what this skill exists to fix.
 

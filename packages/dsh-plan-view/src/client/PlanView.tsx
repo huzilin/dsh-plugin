@@ -1,10 +1,12 @@
 /**
- * Plan view v2: reads two roots — the project repo's .scratch/ (all efforts,
- * tracker layout) and the governance root's .plan/ (global only: approval/ &
- * global qa/ledger, never an effort). The governance root lives in a separate
- * wiki repo at <wiki root>/<project>/ (2026-11-15 split), resolved from the
- * session cwd's git origin; .archive/, docs/adr/ and CONTEXT.md come from there
- * too. Derives ticket status per the TRACKER-MARKDOWN contract, and renders the
+ * Plan view v2: reads one governance root — the wiki repo's <wiki root>/<project>/
+ * (2026-11-15 split, same-day second ruling: full migration). Both faces live
+ * there: .scratch/ (efforts, tracker layout, effort-scanned) and .plan/ (global
+ * only: approval/ & global qa/ledger, never an effort); .archive/, docs/ and
+ * CONTEXT.md come from there too. The root is resolved server-side from the
+ * session cwd's git origin — the project repo is only used to identify the
+ * project and to pick a working directory for new sessions. Derives ticket
+ * status per the TRACKER-MARKDOWN contract, and renders the
  * tabbed surface:
  *   总览 · 地图（Kanban / Table / Relation DAG ＋ map/spec/原型 正文子页）·
  *   待拍板 · 台账 · 缺陷 · 测例 · ADR · CONTEXT · 说明（2026-09-30 读取契约
@@ -509,7 +511,7 @@ function openFileInSidebar(ctx: any, scope: SessionScope, path: string | undefin
  */
 function FilePath({ ticket, scope, ctx, size = 10.5 }: { ticket: ParsedTicket; scope: SessionScope; ctx: any; size?: number }) {
   const full = ticket.path
-  const shown = full === undefined ? ticket.file : displayPath(full, scope.cwd)
+  const shown = full === undefined ? ticket.file : displayPath(full, scope.root ?? scope.cwd)
   const open = (e: React.MouseEvent) => {
     e.stopPropagation()
     openFileInSidebar(ctx, scope, full, ticket.file)
@@ -934,7 +936,7 @@ function assemblePlanData(snap: Snapshot): PlanData {
   const efforts = snap.efforts.map(e => ({ dir: e.dir, mapRaw: e.mapRaw, specRaw: e.specRaw ?? undefined, prototypes: e.prototypes ?? [] }))
   // The route view's banner shows the first effort that actually has a map body.
   const primary = efforts.find(e => e.mapRaw !== '') ?? efforts[0]
-  return { tickets, qaTests, adrs, assetFiles, effortDir: primary?.dir ?? snap.cwd, mapRaw: primary?.mapRaw ?? null, efforts }
+  return { tickets, qaTests, adrs, assetFiles, effortDir: primary?.dir ?? snap.governance?.root ?? snap.cwd, mapRaw: primary?.mapRaw ?? null, efforts }
 }
 
 // ─── Shared detail modal + action layer ──────────────────────────────────────
@@ -1699,8 +1701,8 @@ const isDshSession = (id: string): boolean => id.startsWith('session-')
 // 全量列出（含已收口——工单页 Table 变体默认只显 open/claimed），行内展示其
 // frontmatter `assets:` 字段命中的产物文件。归组走官方获取契约（资产存仓、
 // 经字段链接、不贴正文）；未被任何票引用的资产文件是契约外孤岛，不进视图。
-function SpeculationTypeView({ kind, tickets, assetFiles, cwd, planDir, scope, ctx, sessions, onChanged, readOnly }: {
-  kind: string; tickets: ParsedTicket[]; assetFiles: ParsedTicket[]; cwd: string | undefined; planDir: string; scope: SessionScope; ctx: any; sessions: Map<string, SessionSummary>; onChanged: () => void; readOnly?: boolean
+function SpeculationTypeView({ kind, tickets, assetFiles, pathBase, planDir, scope, ctx, sessions, onChanged, readOnly }: {
+  kind: string; tickets: ParsedTicket[]; assetFiles: ParsedTicket[]; pathBase: string | undefined; planDir: string; scope: SessionScope; ctx: any; sessions: Map<string, SessionSummary>; onChanged: () => void; readOnly?: boolean
 }) {
   const [focus, setFocus] = useState<ParsedTicket | null>(null)
   const rows = useMemo(() => tickets.filter(t => (t.type ?? '').trim().toLowerCase() === kind), [tickets, kind])
@@ -1719,7 +1721,7 @@ function SpeculationTypeView({ kind, tickets, assetFiles, cwd, planDir, scope, c
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
         <tbody>
           {rows.map(t => {
-            const linked = t.assets.length === 0 ? [] : assetFiles.filter(a => a.path !== undefined && t.assets.some(ref => sameAssetRef(a.path as string, ref, cwd)))
+            const linked = t.assets.length === 0 ? [] : assetFiles.filter(a => a.path !== undefined && t.assets.some(ref => sameAssetRef(a.path as string, ref, pathBase)))
             return (
               <tr key={t.path} style={{ cursor: 'pointer', borderBottom: `1px solid ${BORDER_LIGHT}` }} onClick={() => setFocus(t)}>
                 <td style={{ padding: '7px 10px', width: 1, whiteSpace: 'nowrap' }}>
@@ -2087,7 +2089,10 @@ export function PlanView(props: { ctx: any; sessionId?: string }) {
   const { ctx } = props as { ctx: any }
   const sessionId = props.sessionId as string
   const [cwd, setCwd] = useState<string | undefined>(undefined)
-  const scope: SessionScope = { sessionId, cwd }
+  const [governance, setGovernance] = useState<Governance | null>(null)
+  // scope.root = 治理根（.scratch/.plan/.archive/docs/CONTEXT 全在这下面，路径显示
+  // 相对它才短）；scope.cwd = 项目仓（只用于新建会话的落地目录）。
+  const scope: SessionScope = { sessionId, cwd, root: governance?.root }
   const [data, setData] = useState<PlanData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -2105,9 +2110,6 @@ export function PlanView(props: { ctx: any; sessionId?: string }) {
   // 单目录加载原样复用），整页进入只读。
   const [rounds, setRounds] = useState<RoundInfo[]>([])
   const [round, setRound] = useState<string | null>(null)
-  // 治理根（2026-11-15 拍板 B）：治理件住独立 wiki 仓的 `<wikiRoot>/<project>/`，
-  // 服务端按会话 cwd 的 git origin 解析。客户端只标识、不切换。
-  const [governance, setGovernance] = useState<Governance | null>(null)
   const load = useCallback(async () => {
     setLoading(true); setError(null)
     try {
@@ -2273,18 +2275,21 @@ export function PlanView(props: { ctx: any; sessionId?: string }) {
                 {error.slice('governance: '.length)}
               </span>
               <span style={{ fontSize: 11, color: TEXT_FAINT, maxWidth: 620, lineHeight: 1.7 }}>
-                治理件（.plan / .archive / docs/adr / CONTEXT.md）已迁至独立 wiki 仓，按 project 分层；
-                视图以会话工作目录的 git origin 仓名定位 project。
+                全部 plan 产物（.scratch / .plan / .archive / docs / CONTEXT.md）已迁至独立 wiki 仓，
+                按 project 分层；视图以会话工作目录的 git origin 仓名定位 project。
               </span>
             </>
           )
-          : <span>{round === null ? 'No .scratch/.plan found in current directory.' : `轮次 ${round} 读取失败（目录可能已被移动或删除）。`}</span>}
+          : <span>{round === null ? 'No .scratch/.plan found under the governance root.' : `轮次 ${round} 读取失败（目录可能已被移动或删除）。`}</span>}
         {refreshBtn('⟳ 重新读取')} {/* 错误页保留文字：这里是唯一出路，纯符号读不出含义 */}
       </div>
     )
   }
 
   const planDir = data.effortDir
+  // 路径显示/比较基准 = 治理根（.scratch/.plan/.archive/docs 全在它下面）；
+  // 未解析出治理根时退回 cwd（首帧/报错态），不让显示函数拿到 undefined。
+  const pathBase = governance?.root ?? cwd
   const readOnly = round !== null
   // 选中 effort（第 2 子页 map/spec 的数据源；「全部地图」态为 undefined）。
   const selEffort = effortIdx >= 0 ? data.efforts[effortIdx] : undefined
@@ -2520,9 +2525,9 @@ export function PlanView(props: { ctx: any; sessionId?: string }) {
           {mapSub === 'defects' && <DefectView defects={mapDefects} scope={scope} ctx={ctx} sessions={sessions} onChanged={onChanged} readOnly={readOnly} />}
           {mapSub === 'chain' && <ChainView tickets={mapTickets} defects={mapDefects} ledgers={mapLedgers} cases={mapCases} planDir={planDir} scope={scope} ctx={ctx} sessions={sessions} onChanged={onChanged} readOnly={readOnly} />}
           {mapSub === 'cases' && <CasesView cases={mapCases} scope={scope} ctx={ctx} readOnly={readOnly} />}
-          {mapSub === 'research' && <SpeculationTypeView kind="research" tickets={mapTickets} assetFiles={assetFiles} cwd={cwd} planDir={planDir} scope={scope} ctx={ctx} sessions={sessions} onChanged={onChanged} readOnly={readOnly} />}
-          {mapSub === 'prototype' && <SpeculationTypeView kind="prototype" tickets={mapTickets} assetFiles={assetFiles} cwd={cwd} planDir={planDir} scope={scope} ctx={ctx} sessions={sessions} onChanged={onChanged} readOnly={readOnly} />}
-          {mapSub === 'grilling' && <SpeculationTypeView kind="grilling" tickets={mapTickets} assetFiles={assetFiles} cwd={cwd} planDir={planDir} scope={scope} ctx={ctx} sessions={sessions} onChanged={onChanged} readOnly={readOnly} />}
+          {mapSub === 'research' && <SpeculationTypeView kind="research" tickets={mapTickets} assetFiles={assetFiles} pathBase={pathBase} planDir={planDir} scope={scope} ctx={ctx} sessions={sessions} onChanged={onChanged} readOnly={readOnly} />}
+          {mapSub === 'prototype' && <SpeculationTypeView kind="prototype" tickets={mapTickets} assetFiles={assetFiles} pathBase={pathBase} planDir={planDir} scope={scope} ctx={ctx} sessions={sessions} onChanged={onChanged} readOnly={readOnly} />}
+          {mapSub === 'grilling' && <SpeculationTypeView kind="grilling" tickets={mapTickets} assetFiles={assetFiles} pathBase={pathBase} planDir={planDir} scope={scope} ctx={ctx} sessions={sessions} onChanged={onChanged} readOnly={readOnly} />}
         </>
       )}
       {top === 'approvals' && (
@@ -2563,11 +2568,11 @@ export function PlanView(props: { ctx: any; sessionId?: string }) {
         // 直接复用 DocCard（同为「整篇 markdown 正文」场景），不再写第二套壳。
         // 空态/加载态仍走原分支：DocCard 要求有正文，且两者都无正文可展示。
         contextRaw !== null && contextRaw !== ''
-          ? <DocCard icon="📐" title="CONTEXT.md" path={cwd === undefined ? 'CONTEXT.md' : `${cwd}/CONTEXT.md`} scope={scope} ctx={ctx} body={contextRaw} />
+          ? <DocCard icon="📐" title="CONTEXT.md" path={governance === null ? 'CONTEXT.md' : `${governance.root}/CONTEXT.md`} scope={scope} ctx={ctx} body={contextRaw} />
           : <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: TEXT_FAINT, fontSize: 12, padding: 24, textAlign: 'center' }}>
             {contextRaw === null
               ? '读取 CONTEXT.md…'
-              : '本仓仓根暂无 CONTEXT.md（领域词汇表/概念正本落点；建立后本页自动呈现）。'}
+              : '治理根暂无 CONTEXT.md（领域词汇表/概念正本落点；建立后本页自动呈现）。'}
           </div>
       )}
       {top === 'guide' && <GuideView scope={scope} />}
@@ -3574,7 +3579,7 @@ function ProtoView({ prototypes, scope }: { prototypes: { name: string; path: st
       {scope.sessionId
         ? <iframe key={current.path} src={prototypeUrl(scope.sessionId, current.path)} title={current.name}
             style={{ flex: 1, border: 'none', background: '#fff', minHeight: 0 }} />
-        : <div style={{ padding: 14, fontSize: 12, color: TEXT_FAINT }}>无会话绑定，原型预览不可用（可在右栏直接打开 {displayPath(current.path, scope.cwd)}）。</div>}
+        : <div style={{ padding: 14, fontSize: 12, color: TEXT_FAINT }}>无会话绑定，原型预览不可用（可在右栏直接打开 {displayPath(current.path, scope.root ?? scope.cwd)}）。</div>}
     </div>
   )
 }

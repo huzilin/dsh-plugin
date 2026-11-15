@@ -4,7 +4,7 @@ description: Settle the plan documents waiting on you — read every pending doc
 disable-model-invocation: true
 ---
 
-> **路径基准（2026-11-15 起）**：本文件里的 `.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md` 一律相对**治理根**（wiki 仓的 `<wiki 根>/<project>/`）解析；`.scratch/` 相对**项目仓根**（会话 cwd）。识别链与硬切纪律见 `plan-protocol` §〇。
+> **路径基准（2026-11-15 起）**：本文件里的 `.scratch/`、`.plan/`、`.archive/`、`docs/`、`CONTEXT.md` **一律相对治理根**（wiki 仓的 `<wiki 根>/<project>/`）解析。会话 cwd（项目仓）只是定位 project 的 git 面，不是 plan 文件的落点。识别链与硬切纪律见 `plan-protocol` §〇。
 
 **本 skill 是 plan 流程的环节之一。** 它的位置、上游（to-approval）、下游（无——落票等下游动作由各域原生载体驱动：spec 归 to-spec 流、票归票文件与 plan-loop「定案未拆票」行动行；整轮归档归 plan-archive）、交接契约与文档形态约定，见 `plan-protocol` skill（公共协议层，先读那份再读本文件的 how）。
 
@@ -66,7 +66,7 @@ You have decisions waiting. They are scattered across the `.plan/` documents tha
 
    Then add the stale-marker to any section whose items are gone: what replaced it, when, and what the document is still good for. Never leave a document at `pending` once its items are settled — that is precisely the lie this skill exists to catch.
 
-8. **Leave settled documents in place — file movement belongs to the round archive.** Do not move closed documents out of `.plan/` here. Every document is a member of the round that raised it (the grill / wayfinder / problem-report → impl chain), and moving one file alone breaks that round's directory integrity. When the round completes, `plan-archive` moves the whole round into the governance root's `.archive/rounds/<round-id>/` in one piece (cross-repo: source in the project repo, target in the wiki repo). This step advances statuses (step 7) and moves nothing — so no path sweep is needed here either.
+8. **Leave settled documents in place — file movement belongs to the round archive.** Do not move closed documents out of `.plan/` here. Every document is a member of the round that raised it (the grill / wayfinder / problem-report → impl chain), and moving one file alone breaks that round's directory integrity. When the round completes, `plan-archive` moves the whole round into the governance root's `.archive/rounds/<round-id>/` in one piece (same repo: both `.scratch/` and `.archive/` live under the governance root, so it is one `git mv`). This step advances statuses (step 7) and moves nothing — so no path sweep is needed here either.
 
 9. **Open anything the human must read now.** A document that needs a ruling, or that records one, goes to the sidebar. A path alone makes them go fetch it.
 

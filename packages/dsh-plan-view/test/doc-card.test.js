@@ -43,14 +43,15 @@ test('every full-document page routes through DocCard, not a bare div', async ()
 
 test('CONTEXT page passes a real file path so the header path is clickable', async () => {
   const b = await loadBundle()
-  // 路径须由 cwd 拼出（缺失时退回文件名），不能是空串——空串会让点击打开静默失败。
-  assert.match(b, /path: cwd === void 0 \? "CONTEXT\.md"/, 'CONTEXT 的 path 应由 cwd 拼出，缺省退回文件名')
+  // 路径须由治理根拼出（缺失时退回文件名），不能是空串——空串会让点击打开静默失败。
+  // 2026-11-15 全量迁移后 CONTEXT.md 住 wiki 的 `<project>/`，基准是 governance.root。
+  assert.match(b, /path: governance === null \? "CONTEXT\.md"/, 'CONTEXT 的 path 应由治理根拼出，缺省退回文件名')
 })
 
 test('CONTEXT keeps its loading and missing placeholders', async () => {
   const b = await loadBundle()
   assert.ok(b.includes('读取 CONTEXT.md…'), '缺「加载中」占位')
-  assert.ok(b.includes('本仓仓根暂无 CONTEXT.md'), '缺「无 CONTEXT.md」占位')
+  assert.ok(b.includes("治理根暂无 CONTEXT.md"), "缺「无 CONTEXT.md」占位")
 })
 
 test('regression guard: the bare-div rendering that caused the drift is gone', async () => {

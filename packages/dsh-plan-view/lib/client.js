@@ -220,12 +220,14 @@ window.__ModuleLoader__.load({
 		}
 		// src/client/PlanView.tsx
 		/**
-		* Plan view v2: reads two roots — the project repo's .scratch/ (all efforts,
-		* tracker layout) and the governance root's .plan/ (global only: approval/ &
-		* global qa/ledger, never an effort). The governance root lives in a separate
-		* wiki repo at <wiki root>/<project>/ (2026-11-15 split), resolved from the
-		* session cwd's git origin; .archive/, docs/adr/ and CONTEXT.md come from there
-		* too. Derives ticket status per the TRACKER-MARKDOWN contract, and renders the
+		* Plan view v2: reads one governance root — the wiki repo's <wiki root>/<project>/
+		* (2026-11-15 split, same-day second ruling: full migration). Both faces live
+		* there: .scratch/ (efforts, tracker layout, effort-scanned) and .plan/ (global
+		* only: approval/ & global qa/ledger, never an effort); .archive/, docs/ and
+		* CONTEXT.md come from there too. The root is resolved server-side from the
+		* session cwd's git origin — the project repo is only used to identify the
+		* project and to pick a working directory for new sessions. Derives ticket
+		* status per the TRACKER-MARKDOWN contract, and renders the
 		* tabbed surface:
 		*   总览 · 地图（Kanban / Table / Relation DAG ＋ map/spec/原型 正文子页）·
 		*   待拍板 · 台账 · 缺陷 · 测例 · ADR · CONTEXT · 说明（2026-09-30 读取契约
@@ -621,7 +623,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 		*/
 		function FilePath({ ticket, scope, ctx, size = 10.5 }) {
 			const full = ticket.path;
-			const shown = full === void 0 ? ticket.file : displayPath(full, scope.cwd);
+			const shown = full === void 0 ? ticket.file : displayPath(full, scope.root ?? scope.cwd);
 			const open = (e) => {
 				e.stopPropagation();
 				openFileInSidebar(ctx, scope, full, ticket.file);
@@ -1021,7 +1023,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				qaTests,
 				adrs,
 				assetFiles,
-				effortDir: primary?.dir ?? snap.cwd,
+				effortDir: primary?.dir ?? snap.governance?.root ?? snap.cwd,
 				mapRaw: primary?.mapRaw ?? null,
 				efforts
 			};
@@ -3049,7 +3051,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 			return t.effort !== ROOT_GROUP && (effortIdx < 0 || t.effort === selectedDir);
 		}
 		const isDshSession = (id) => id.startsWith("session-");
-		function SpeculationTypeView({ kind, tickets, assetFiles, cwd, planDir, scope, ctx, sessions, onChanged, readOnly }) {
+		function SpeculationTypeView({ kind, tickets, assetFiles, pathBase, planDir, scope, ctx, sessions, onChanged, readOnly }) {
 			const [focus, setFocus] = (0, react.useState)(null);
 			const rows = (0, react.useMemo)(() => tickets.filter((t) => (t.type ?? "").trim().toLowerCase() === kind), [tickets, kind]);
 			if (rows.length === 0) return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
@@ -3113,7 +3115,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 							fontSize: 12.5
 						},
 						children: /* @__PURE__ */ (0, react_jsx_runtime.jsx)("tbody", { children: rows.map((t) => {
-							const linked = t.assets.length === 0 ? [] : assetFiles.filter((a) => a.path !== void 0 && t.assets.some((ref) => sameAssetRef(a.path, ref, cwd)));
+							const linked = t.assets.length === 0 ? [] : assetFiles.filter((a) => a.path !== void 0 && t.assets.some((ref) => sameAssetRef(a.path, ref, pathBase)));
 							return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("tr", {
 								style: {
 									cursor: "pointer",
@@ -3891,9 +3893,11 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 			const { ctx } = props;
 			const sessionId = props.sessionId;
 			const [cwd, setCwd] = (0, react.useState)(void 0);
+			const [governance, setGovernance] = (0, react.useState)(null);
 			const scope = {
 				sessionId,
-				cwd
+				cwd,
+				root: governance?.root
 			};
 			const [data, setData] = (0, react.useState)(null);
 			const [error, setError] = (0, react.useState)(null);
@@ -3905,7 +3909,6 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 			const [sessions, setSessions] = (0, react.useState)(() => /* @__PURE__ */ new Map());
 			const [rounds, setRounds] = (0, react.useState)([]);
 			const [round, setRound] = (0, react.useState)(null);
-			const [governance, setGovernance] = (0, react.useState)(null);
 			const load = (0, react.useCallback)(async () => {
 				setLoading(true);
 				setError(null);
@@ -4073,15 +4076,16 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 									maxWidth: 620,
 									lineHeight: 1.7
 								},
-								children: "治理件（.plan / .archive / docs/adr / CONTEXT.md）已迁至独立 wiki 仓，按 project 分层； 视图以会话工作目录的 git origin 仓名定位 project。"
+								children: "全部 plan 产物（.scratch / .plan / .archive / docs / CONTEXT.md）已迁至独立 wiki 仓， 按 project 分层；视图以会话工作目录的 git origin 仓名定位 project。"
 							})
-						] }) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: round === null ? "No .scratch/.plan found in current directory." : `轮次 ${round} 读取失败（目录可能已被移动或删除）。` }),
+						] }) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: round === null ? "No .scratch/.plan found under the governance root." : `轮次 ${round} 读取失败（目录可能已被移动或删除）。` }),
 						refreshBtn("⟳ 重新读取"),
 						" "
 					]
 				});
 			}
 			const planDir = data.effortDir;
+			const pathBase = governance?.root ?? cwd;
 			const readOnly = round !== null;
 			const selEffort = effortIdx >= 0 ? data.efforts[effortIdx] : void 0;
 			const tabBtn = (active) => ({
@@ -4582,7 +4586,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 							kind: "research",
 							tickets: mapTickets,
 							assetFiles,
-							cwd,
+							pathBase,
 							planDir,
 							scope,
 							ctx,
@@ -4594,7 +4598,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 							kind: "prototype",
 							tickets: mapTickets,
 							assetFiles,
-							cwd,
+							pathBase,
 							planDir,
 							scope,
 							ctx,
@@ -4606,7 +4610,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 							kind: "grilling",
 							tickets: mapTickets,
 							assetFiles,
-							cwd,
+							pathBase,
 							planDir,
 							scope,
 							ctx,
@@ -4720,7 +4724,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 					top === "context" && (contextRaw !== null && contextRaw !== "" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)(DocCard, {
 						icon: "📐",
 						title: "CONTEXT.md",
-						path: cwd === void 0 ? "CONTEXT.md" : `${cwd}/CONTEXT.md`,
+						path: governance === null ? "CONTEXT.md" : `${governance.root}/CONTEXT.md`,
 						scope,
 						ctx,
 						body: contextRaw
@@ -4735,7 +4739,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 							padding: 24,
 							textAlign: "center"
 						},
-						children: contextRaw === null ? "读取 CONTEXT.md…" : "本仓仓根暂无 CONTEXT.md（领域词汇表/概念正本落点；建立后本页自动呈现）。"
+						children: contextRaw === null ? "读取 CONTEXT.md…" : "治理根暂无 CONTEXT.md（领域词汇表/概念正本落点；建立后本页自动呈现）。"
 					})),
 					top === "guide" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(GuideView, { scope }),
 					top === "ledger" && /* @__PURE__ */ (0, react_jsx_runtime.jsx)(LedgerView, {
@@ -6988,7 +6992,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 					},
 					children: [
 						"无会话绑定，原型预览不可用（可在右栏直接打开 ",
-						displayPath(current.path, scope.cwd),
+						displayPath(current.path, scope.root ?? scope.cwd),
 						"）。"
 					]
 				})]

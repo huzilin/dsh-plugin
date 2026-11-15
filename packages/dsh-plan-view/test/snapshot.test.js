@@ -5,11 +5,11 @@
  * 不起 HTTP：读取契约（effort 判据、白名单、PLAN_ROOT_ALLOW、round 白名单）
  * 错一处，工单页就静默少一块数据。跑 `node --test test/` 即可。
  *
- * 2026-11-15 拍板 B（wiki 独立仓 + project 层级）后：`.plan/`、`.archive/`、
- * `docs/adr/`、`CONTEXT.md` 住在治理根（`<wikiRoot>/<project>/`）下，只有
- * `.scratch/` 仍在项目仓。夹具因此分两个目录，治理根**显式传入** collectSnapshot
- * ——cwd→git origin→project 那条解析链由 governance-root.test.js 单独覆盖，
- * 这里钉的是收集器本身的读取契约。
+ * 2026-11-15 拍板 B（wiki 独立仓 + project 层级；同日二次拍板扩到全量）后：
+ * `.scratch/`、`.plan/`、`.archive/`、`docs/`、`CONTEXT.md` **全部**住在治理根
+ * （`<wikiRoot>/<project>/`）下，项目仓只剩代码。夹具因此只有一个写入面，
+ * 治理根**显式传入** collectSnapshot——cwd→git origin→project 那条解析链由
+ * governance-root.test.js 单独覆盖，这里钉的是收集器本身的读取契约。
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -24,18 +24,14 @@ const govOf = (root) => ({ project: 'snap-proj', wikiRoot: join(root, 'wiki'), g
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'planview-snap-'))
   const gov = govOf(root)
-  // 治理件（.plan/.archive/docs/adr/CONTEXT.md）写进 wiki 的 project 层；
-  // .scratch 仍在项目仓根——这就是拍板 B 的落盘形态。
+  // 全部 plan 产物（.scratch/.plan/.archive/docs/CONTEXT.md）都写进 wiki 的
+  // project 层——这就是拍板 B 全量迁移后的落盘形态，项目仓不再有任何 plan 目录。
   const w = async (rel, content = '') => {
-    const p = join(root, rel)
-    await mkdir(join(p, '..'), { recursive: true })
-    await writeFile(p, content)
-  }
-  const g = async (rel, content = '') => {
     const p = join(gov.governanceRoot, rel)
     await mkdir(join(p, '..'), { recursive: true })
     await writeFile(p, content)
   }
+  const g = w
   // .scratch：一个 wayfinder 图（map+issues+qa+assets）+ 一个 spec-only 图。
   await w('.scratch/map.md') // tracker 根自身含 map.md = 也是 effort（hasMapHere）
   await w('.scratch/map-own.md')
@@ -186,15 +182,18 @@ test('roundtrip: collected file content round-trips through upsert on disk', asy
   assert.equal(await readFile(target.path, 'utf8'), target.content)
 })
 
-test('prototypePathError fences to single-layer effort prototype html', () => {
-  const cwd = '/work'
-  // 现行面与历史轮的 effort 原型都放行。
-  assert.equal(prototypePathError(cwd, '/work/.scratch/e1/prototype/flow.html'), null)
-  assert.equal(prototypePathError(cwd, '/work/.archive/rounds/2026-09-01-r1/e1/prototype/flow.html'), null)
-  // 任意文件读拦死：cwd 外、非 prototype 目录、非单层、非 html。
-  assert.match(prototypePathError(cwd, '/etc/passwd'), /outside workspace/)
-  assert.match(prototypePathError(cwd, '/work/.scratch/e1/spec.md'), /not an effort prototype/)
-  assert.match(prototypePathError(cwd, '/work/.scratch/e1/prototype/sub/deep.html'), /not an effort prototype/)
-  assert.match(prototypePathError(cwd, '/work/.scratch/e1/prototype/x.js'), /not an effort prototype/)
-  assert.match(prototypePathError(cwd, '/work/.scratch/e1/prototype'), /not an effort prototype/)
+test('prototypePathError fences to single-layer effort prototype html under the governance root', () => {
+  const gov = '/wiki/dsh-plugin'
+  // 现行面与历史轮的 effort 原型都在治理根下，都放行。
+  assert.equal(prototypePathError(`${gov}/.scratch/e1/prototype/flow.html`, gov), null)
+  assert.equal(prototypePathError(`${gov}/.archive/rounds/2026-09-01-r1/e1/prototype/flow.html`, gov), null)
+  // 任意文件读拦死：治理根外、非 prototype 目录、非单层、非 html。
+  assert.match(prototypePathError('/etc/passwd', gov), /outside workspace/)
+  assert.match(prototypePathError('/work/.scratch/e1/prototype/flow.html', gov), /outside workspace/)
+  assert.match(prototypePathError(`${gov}/.scratch/e1/spec.md`, gov), /not an effort prototype/)
+  assert.match(prototypePathError(`${gov}/.scratch/e1/prototype/sub/deep.html`, gov), /not an effort prototype/)
+  assert.match(prototypePathError(`${gov}/.scratch/e1/prototype/x.js`, gov), /not an effort prototype/)
+  assert.match(prototypePathError(`${gov}/.scratch/e1/prototype`, gov), /not an effort prototype/)
+  // 治理根解析失败（realGov=null）= 一切拒，无 cwd 回落。
+  assert.match(prototypePathError(`${gov}/.scratch/e1/prototype/flow.html`, null), /outside workspace/)
 })

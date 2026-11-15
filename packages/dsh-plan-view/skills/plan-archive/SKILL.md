@@ -4,15 +4,13 @@ description: Archive completed plan work one round at a time — a finished roun
 disable-model-invocation: true
 ---
 
-> **路径基准（2026-11-15 起）**：本文件里的 `.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md` 一律相对**治理根**（wiki 仓的 `<wiki 根>/<project>/`）解析；`.scratch/` 相对**项目仓根**（会话 cwd）。识别链与硬切纪律见 `plan-protocol` §〇。
+> **路径基准（2026-11-15 起）**：本文件里的 `.scratch/`、`.plan/`、`.archive/`、`docs/`、`CONTEXT.md` **一律相对治理根**（wiki 仓的 `<wiki 根>/<project>/`）解析。会话 cwd（项目仓）里没有 plan 目录。识别链与硬切纪律见 `plan-protocol` §〇。
 
 # Plan Archive（按轮归档）
 
 Plan 内容完成后会堆积：整轮走完的推演地图、票、spec、待拍板。它们不删，但留在治理目录会**污染新决策**——下一轮 agent 读到一份过期 spec，会把其中已废弃的结论当真。这就是 `.archive/` 存在的理由。本 skill 把"归档纪律"变成**可执行的动作**。
 
-> **跨仓搬移（2026-11-15 拍板，必读）**：源在**项目仓**的 `.scratch/`，目标在 **wiki 仓**的 `<project>/.archive/`——**两个不同的 git 仓**。所以本轮归档不是一条 `git mv`，而是**两个仓各提交一次**：项目仓删源（`git rm -r` 或 `git mv` 到仓外不算数，用 `git rm` 后提交）、wiki 仓加目标（`git add` 后提交）。
->
-> **代价说清楚：跨仓搬移不保留 `git log --follow` 的改名追溯。** 历史分两段查——搬移前的全部历史留在项目仓（`git log -- .scratch/<slug>/` 对被删文件仍然可查），搬移后的历史从 wiki 仓的归档提交起算。这是「治理件跨仓共管」这个决定的直接代价，不是疏漏；想连改名一起追溯就得放弃跨仓，二者不可兼得（2026-11-15 拍板选前者）。
+> **同仓搬移（2026-11-15 拍板，必读）**：源 `.scratch/<effort>/` 与目标 `.archive/rounds/<round-id>/` **同在 wiki 仓的 `<project>/` 下**，所以归档就是一条 `git mv`、一次提交，`git log --follow` 全程可追。项目仓不参与归档（那里已经没有 plan 目录）。
 
 ## 归档单元：轮（round）
 
@@ -43,34 +41,30 @@ Plan 内容完成后会堆积：整轮走完的推演地图、票、spec、待�
 
 **本 skill 是 plan 流程的环节之一（整轮落地之后、归档期）。** 它在流程中的位置、与各 skill 的交接契约，见 `plan-protocol` skill（公共协议层）。
 
-**手动触发，不自动跑。** 归档搬动文件且跨仓搬移不可逆（源仓删掉就只剩 wiki 那份）——必须由人决定何时、归档哪一轮。这和 `plan-approve` 一样是带状态的收口动作。
+**手动触发，不自动跑。** 归档搬动文件且搬移本身不可逆（虽在同一 git 仓、可靠历史回滚，但新轮一旦建立就失去 live 身份）——必须由人决定何时、归档哪一轮。这和 `plan-approve` 一样是带状态的收口动作。
 
 ## Process
 
 1. **确认归档轮次。** 不要整仓无差别归档。按「轮完成前置判据」列出候选轮，每轮附成员清单（effort 目录 + 已翻标待拍板 + handoff），交给用户确认范围，再动手。
 
-2. **确保归档区纪律文件存在。** 若治理根的 `.archive/README.md` 不存在，先创建它（模板见本文件末尾）。它写三件事：归档纪律（跨仓搬移的历史追溯边界、「勿据以实现」）、「轮次索引」表、「现行权威」指针表。这一步只做一次；之后每次归档都更新这两张表。
+2. **确保归档区纪律文件存在。** 若治理根的 `.archive/README.md` 不存在，先创建它（模板见本文件末尾）。它写三件事：归档纪律（「勿据以实现」）、「轮次索引」表、「现行权威」指针表。这一步只做一次；之后每次归档都更新这两张表。
 
-3. **头部归档标识 + 跨仓搬移，目录结构原样。** 先给全部轮成员补头部标识——frontmatter 增 `archived: <round-id>`（无 frontmatter 的文件在首行加 `<!-- archived: <round-id> -->` 注释）——然后**分两仓搬**：
+3. **头部归档标识 + 同仓搬移，目录结构原样。** 先给全部轮成员补头部标识——frontmatter 增 `archived: <round-id>`（无 frontmatter 的文件在首行加 `<!-- archived: <round-id> -->` 注释）——然后整树 `git mv`：
 
    ```
-   # ① 项目仓（cwd）→ 先复制到 wiki 的暂存目录，再从项目仓删除
-   SRC=.scratch/<成员相对路径>
-   DST=<wiki 根>/<project>/.archive/rounds/<round-id>/<成员相对路径>
-   mkdir -p "$(dirname "$DST")" && cp -R "$SRC" "$DST"
-   git rm -r --cached "$SRC"   # 停止跟踪
-   rm -rf "$SRC"               # 工作区清掉（已 cp 走）
-
-   # ② wiki 仓 → 提交归档
-   cd <wiki 根> && git add <project>/.archive && git commit -m "archive(<project>): <round-id>"
+   cd <wiki 根>
+   GR=<project>                       # 治理根相对 wiki 仓的路径
+   mkdir -p "$GR/.archive/rounds/<round-id>"
+   git mv "$GR/.scratch/<effort>" "$GR/.archive/rounds/<round-id>/<effort>"
+   git commit -m "archive(<project>): <round-id>"
    ```
 
-   - **先复制、后删除，顺序不可颠倒**——`git mv` 跨不了仓；先删后拷一旦中途失败就是真丢文件。
+   - **`git mv` 而非 cp+rm**：同仓同盘，`git mv` 一步完成且保留改名追溯；手工 `mv` 也可以（git 会识别成 rename），但不要先 `cp` 再 `rm`——那会在历史里变成「删一个、加一个」。
    - **`.scratch/<effort>/approval/` 与治理根的 `.plan/approval/` 下已翻标档**同批搬进同一个轮目录（保持相对路径形状：前者 `<原相对路径>`，后者 `approval/<原文件名>`）。
    - `round-id` = `YYYY-MM-DD-<主题slug>`（取轮收尾日期 + effort 名或主要拍板主题）。
    - **成员相对源目录的路径在轮目录内原样保留**——轮目录就是这一轮当时 `.scratch/`（＋随轮审批档）的快照。这是「保持目录完整」的硬约束：轮内所有相对引用因此原封不动继续有效。
    - 头部标识与搬移同批完成——任何 agent 之后直读归档文件（哪怕脱离轮上下文、哪怕检索命中），第一眼即见「已归档、勿据以实现」。
-   - **历史追溯分两段**（跨仓的固有代价，见文首）：搬移前查项目仓 `git log -- .scratch/<slug>/`，搬移后查 wiki 仓 `git log -- .archive/rounds/<round-id>/`。**不要**声称 `git log --follow` 能连上——跨仓连不上。
+   - **历史追溯连续**：`git log --follow -- <project>/.archive/rounds/<round-id>/<effort>/map.md` 能一路追回它在 `.scratch/` 时期的提交——同仓搬移的直接收益。
 
 4. **轮内引用核查（相对路径纪律）。** 整树搬迁后，轮内互引只有一种情况会断：写了仓库根相对路径或绝对路径。逐份抽查轮内文档互引：
 
@@ -90,7 +84,7 @@ Plan 内容完成后会堆积：整轮走完的推演地图、票、spec、待�
 
 8. **更新 `.archive/README.md` 的两张表。** 「轮次索引」表：本轮追加一行（round-id / 主题 / 起止 / 成员清单 / 缺席成员说明）——后续会话查历史从这里按轮切读。「现行权威」表：被归档且事实已由正本收编的条目，移除或改指正本（如已收编进总架构文档的旧 spec，从权威表删去、改指正本）。
 
-9. **检索面收口 + 两仓各提交一次。** 确认项目仓的 `.zcodeignore`（DSH 侧 `excludedDirectories`）与 wiki 仓各自的排除配置都已排掉 `.archive/`——**归档完成 = 出检索面**，未排则提醒用户配置。然后**两个仓各一个 commit**：项目仓（头部标识 ＋ 删除源目录）、wiki 仓（新增轮目录 ＋ README 更新）。一轮一个 commit，范围不混进其他工作——归档是可审计的动作。
+9. **检索面收口 + 一次提交。** 确认 wiki 仓的排除配置（`.zcodeignore` / DSH 侧 `excludedDirectories`）已排掉 `<project>/.archive/`——**归档完成 = 出检索面**，未排则提醒用户配置。然后**一个 commit**：头部标识 ＋ 轮目录新增 ＋ 源目录删除 ＋ README 更新。一轮一个 commit，范围不混进其他工作——归档是可审计的动作。
 
 ## 完成判据
 
@@ -101,7 +95,7 @@ Plan 内容完成后会堆积：整轮走完的推演地图、票、spec、待�
 - **不自动跑。** 触发权在用户。
 - **不改代码。** 本 skill 只动计划文档与引用，不碰实现。
 - **不新写 spec。** 归档的是**已走完**的轮次；新需求走 `to-spec`。
-- **不删结论，只搬位置。** 轮成员整份搬进 `.archive/`（跨仓 cp + rm，见步骤 3）；`.archive/` 内的过时结论只标不删。**唯一被删的是源仓里的那份副本**——它在 wiki 仓里活着。
+- **不删结论，只搬位置。** 轮成员整份 `git mv` 进 `.archive/`（见步骤 3）；`.archive/` 内的过时结论只标不删。
 - **不散件归档。** 单个文档不单独搬家——它属于某轮，就等那轮一起走。文件搬移只发生在轮归档（`plan-approve` 只翻状态，不搬文件）。
 - **不代改轮外引用。** 巡检只登记；代改会掩盖写侧纪律违例（R2）。
 - **不搬全局 qa/ledger。** `.plan/qa/`（无图归属缺陷与回测测例）与 `.plan/ledger/`（全局台账）**不是轮成员，永不随轮搬**。它们是常驻件、有自己的生命周期。
@@ -114,7 +108,7 @@ Plan 内容完成后会堆积：整轮走完的推演地图、票、spec、待�
 
 > **本目录 = 历史归档，勿据以实现。** 设立缘由：多轮讨论后老文档易堆积冲突、污染 agent 认知。
 >
-> 归档一律整轮搬移、目录结构原样。**跨仓搬移的历史分两段**：搬移前查项目仓 `git log -- .scratch/<slug>/`，搬移后查 wiki 仓 `git log -- .archive/rounds/<round-id>/`；`git log --follow` 不跨仓，别指望它连上。
+> 归档一律整轮搬移、目录结构原样。源 `.scratch/` 与目标 `.archive/` 同在 wiki 仓，搬移用 `git mv`，`git log --follow` 全程可追。
 > 轮目录 = 该轮当时 `.scratch/`（＋随轮审批档）的快照，目录结构原样；轮内引用为相对路径，整树搬迁不失效。
 > 成员头部带 `archived: <round-id>` 标识；本目录已出检索面（.zcodeignore / DSH excludedDirectories）。
 > 归档区的原话引用、审计结论、已关闭拍板记录**只作决策留痕**，不得作为实现依据或重新拍板的起点。

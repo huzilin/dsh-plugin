@@ -4,7 +4,7 @@ description: Turn the current conversation into a spec, saved to `.scratch/<feat
 disable-model-invocation: true
 ---
 
-> **路径基准（2026-11-15 起）**：本文件里的 `.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md` 一律相对**治理根**（wiki 仓的 `<wiki 根>/<project>/`）解析；`.scratch/` 相对**项目仓根**（会话 cwd）。识别链与硬切纪律见 `plan-protocol` §〇。
+> **路径基准（2026-11-15 起）**：本文件里的 `.scratch/`、`.plan/`、`.archive/`、`docs/`、`CONTEXT.md` **一律相对治理根**（wiki 仓的 `<wiki 根>/<project>/`）解析。会话 cwd（项目仓）只是定位 project 的 git 面，不是 plan 文件的落点。识别链与硬切纪律见 `plan-protocol` §〇。
 
 This skill takes the current conversation context and codebase understanding and produces a spec (you may know this document as a PRD). Do NOT interview the user — just synthesize what you already know.
 
@@ -18,7 +18,7 @@ This skill takes the current conversation context and codebase understanding and
 
 Check with the user that these seams match their expectations.
 
-3. Write the spec using the template below, then save it to `.scratch/<slug>/spec.md`, where `<slug>` is a short kebab-case name for the work (reuse the directory if one already exists for this effort). Create the directory if needed — `.scratch/` lives in the **project repo** and is committed to version control; it is the effort's working surface (tracker layer). Approvals, archive, ADRs and CONTEXT.md live in the **wiki repo** under `<wiki root>/<project>/` (plan-protocol §〇). Tell the user the path.
+3. Write the spec using the template below, then save it to `<治理根>/.scratch/<slug>/spec.md`, where `<slug>` is a short kebab-case name for the work (reuse the directory if one already exists for this effort) and `<治理根>` is the wiki repo's `<wiki root>/<project>/`. Create the directory if needed — **all** plan artifacts (`.scratch/`, `.plan/`, `.archive/`, `docs/`, `CONTEXT.md`) live under that governance root and are committed there; the project repo holds only code (plan-protocol §〇). Tell the user the path.
 
    **Lane and branch are part of the spec** (2026-11-15 拍板): the template's `## Lane & Branch` section names this effort's lane (= the effort slug) and its git branch, and lists the parallel lanes it shares a change surface with. Write it before the user stories — it is what the next agent reads to know which branch to work on and what not to collide with.
 

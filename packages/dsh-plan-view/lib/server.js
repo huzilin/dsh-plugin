@@ -22,16 +22,16 @@
  *     历史轮快照不含（ADR 非轮成员）。
  *   - `.plan` 根下没有任何 effort（2026-09-29 拍板）：effortScan=false。
  *
- * 治理根（2026-11-15 拍板「B 硬切」）——本文件最大的结构变更：
- *   治理件（`.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md`）**不再住在项目仓**，
- *   统一住独立 wiki 仓的 `<wikiRoot>/<project>/` 下；项目仓只留 `.scratch/`
- *   （effort 工作面）。project 名 = 会话 cwd 的 git `origin` remote 末段去 `.git`。
- *   解析链：cwd → git origin → project → `<wikiRoot>/<project>/`。
- *   **硬切无回落**：解析不到 project、或 wiki 下无该 project 目录，直接报错
- *   （不静默读仓内旧目录——错数据比报错更糟，同 cwdOf 的原则）。
- *   `wikiRoot` 取环境变量 `DSH_PLAN_WIKI_ROOT`，未设则 `~/workdir/my-wiki`。
- *   `.scratch/` 留在项目仓的理由：它是「正在做的工作面」，随代码走、随分支切；
- *   治理件是「做完的账」，跨仓共管、可跨机查阅。
+ * 治理根（2026-11-15 拍板「B 硬切」，同日二次拍板扩到全量）——本文件最大的
+ * 结构变更：**全部 plan 产物**（`.scratch/`、`.plan/`、`.archive/`、`docs/`、
+ * `CONTEXT.md`）都不再住在项目仓，统一住独立 wiki 仓的 `<wikiRoot>/<project>/`
+ * 下。project 名 = 会话 cwd 的 git `origin` remote 末段去 `.git`。
+ * 解析链：cwd → git origin → project → `<wikiRoot>/<project>/`。
+ * **硬切无回落**：解析不到 project、或 wiki 下无该 project 目录，直接报错
+ * （不静默读仓内旧目录——错数据比报错更糟，同 cwdOf 的原则）。
+ * `wikiRoot` 取环境变量 `DSH_PLAN_WIKI_ROOT`，未设则 `~/workdir/my-wiki`。
+ * 项目仓 cwd 仍在用：①定位 project（读 origin）；②新建会话的工作目录。
+ * 但**不再有任何 plan 读取路径**指向它——读取面只有治理根一处。
  *
  * Node half 仍不 import 任何 react / 浏览器模块。
  */
@@ -242,19 +242,20 @@ async function collectRoot(planDir, effortScan) {
 }
 
 /**
- * 一次快照：round=null 看现行面——项目仓的 `.scratch/`（工作面）＋ 治理根的
+ * 一次快照：round=null 看现行面——治理根下的 `.scratch/`（effort 工作面）＋
  * `.plan/`（治理件）；round=轮 id 看治理根的 `.archive/rounds/<id>/` 单根
  *（它就是当时 `.scratch/` 的快照，effortScan=true）。
  *
- * 2026-11-15 拍板 B 后，`.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md` 全部
- * 从治理根读，只有 `.scratch/` 仍读会话 cwd。治理根由 resolveGovernance 解析
+ * 2026-11-15 拍板 B 后（同日二次拍板扩到全量），`.scratch/`、`.plan/`、
+ * `.archive/`、`docs/`、`CONTEXT.md` **全部**从治理根读；会话 cwd 只用于
+ * 定位 project，不再有任何读取路径指向项目仓。治理根由 resolveGovernance 解析
  *（解析失败即抛，无仓内回落）。
  */
 export async function collectSnapshot(cwd, round = null, governance = null) {
   const gov = governance ?? await resolveGovernance(cwd)
   const roots = round === null
     ? [
-        { dir: join(cwd, '.scratch'), effortScan: true },
+        { dir: join(gov.governanceRoot, '.scratch'), effortScan: true },
         { dir: join(gov.governanceRoot, '.plan'), effortScan: false },
       ]
     : [{ dir: join(gov.governanceRoot, '.archive', 'rounds', round), effortScan: true }]
@@ -307,33 +308,35 @@ export async function collectSnapshot(cwd, round = null, governance = null) {
 }
 
 /**
- * 原型预览路径围栏（2026-10-04 票 24；2026-11-15 拍板 B 扩围栏）：
- * realpath 后必须落**允许根之内**——项目仓 cwd（现行 `.scratch/<effort>/prototype/`）
- * 或治理根（历史轮 `<gov>/.archive/rounds/<id>/…/prototype/`，随治理件迁入 wiki）——
- * 且命中 effort 原型形状（任意 `/prototype/` 目录段下的单层 .html 文件）。
- * 其余一律拒。返回 null = 放行；返回字符串 = 拒因。
+ * 原型预览路径围栏（2026-10-04 票 24；2026-11-15 拍板 B 全量迁移后收为单根）：
+ * realpath 后必须落**治理根之内**——现行面 `.scratch/<effort>/prototype/`
+ * 与历史轮 `.archive/rounds/<id>/…/prototype/` 现在都在治理根下——且命中
+ * effort 原型形状（任意 `/prototype/` 目录段下的单层 .html 文件）。其余一律拒。
+ * 返回 null = 放行；返回字符串 = 拒因。
  *
- * @param realCwd - 项目仓根（realpath 后）
  * @param realPath - 待预览文件（realpath 后）
- * @param realGov - 治理根（realpath 后）；缺省时只放行 cwd 内（单根调用方/旧测例）
+ * @param realGov - 治理根（realpath 后）；缺省/解析失败时一切拒（无 cwd 回落）
  */
-export function prototypePathError(realCwd, realPath, realGov) {
+export function prototypePathError(realPath, realGov) {
   const inside = (root) => root !== undefined && root !== null && root !== ''
     && (realPath === root || realPath.startsWith(`${root}/`))
-  if (!inside(realCwd) && !inside(realGov)) return `path "${realPath}" is outside workspace`
+  if (!inside(realGov)) return `path "${realPath}" is outside workspace`
   if (!/\/prototype\/[^/]+\.html$/.test(realPath)) return `path "${realPath}" is not an effort prototype html`
   return null
 }
 
 /**
- * 写围栏（2026-11-15 拍板 B）：票面写回允许落 cwd 内 **或** 治理根内——
- * 审批档/台账迁进 wiki 后仍要能从视图翻标。**只放开解析出的那一个治理根**，
- * 不放开 wiki 全根，跨 project 写入仍在围栏外。返回 null = 放行。
+ * 写围栏（2026-11-15 拍板 B 全量迁移后收为单根）：票面写回只允许落**治理根之内**
+ * ——票面、审批档、台账全在 wiki 仓的 project 层。**不放开 wiki 全根**，
+ * 跨 project 写入仍在围栏外。返回 null = 放行。
+ *
+ * @param realPath - 待写文件（realpath 后）
+ * @param realGov - 治理根（realpath 后）；缺省/解析失败时一切拒
  */
-export function writePathError(realCwd, realPath, realGov) {
+export function writePathError(realPath, realGov) {
   const inside = (root) => root !== undefined && root !== null && root !== ''
     && (realPath === root || realPath.startsWith(`${root}/`))
-  if (inside(realCwd) || inside(realGov)) return null
+  if (inside(realGov)) return null
   return `path "${realPath}" is outside workspace`
 }
 
@@ -439,11 +442,10 @@ export function apply(ctx) {
           const cwd = await cwdOf(ctx, sessionId)
           if (cwd === null) throw new Error(`session "${sessionId}" has no resolvable working directory`)
           const gov = await governanceOf(cwd)
-          const [realCwd, realPath] = await Promise.all([realpath(cwd), realpath(filePath)])
-          // 治理根解析失败时只放行 cwd 内（历史轮原型在 wiki 下，那时会 403——
-          // 报错信息比「预览打不开」更能定位问题，故把解析失败原因一并带上）。
+          const realPath = await realpath(filePath)
+          // 治理根解析失败 = 一切拒（全量迁移后 cwd 内已无合法 plan 产物）。
           const realGov = gov.ok ? await realpath(gov.value.governanceRoot).catch(() => null) : null
-          const rejected = prototypePathError(realCwd, realPath, realGov)
+          const rejected = prototypePathError(realPath, realGov)
           if (rejected !== null) {
             writeJson(res, 403, { ok: false, error: { message: gov.ok ? rejected : `${rejected}；${gov.message}` } })
             return
@@ -477,11 +479,11 @@ export function apply(ctx) {
             throw new Error('missing or invalid "path"/"key"/"value"')
           }
           if (!isAbsolute(path)) throw new Error('"path" must be absolute')
-          // 围栏：票面路径 realpath 后必须落 cwd 内或治理根内（低频单次，不吝 realpath）。
+          // 围栏：票面路径 realpath 后必须落治理根内（低频单次，不吝 realpath）。
           const gov = await governanceOf(cwd)
-          const [realCwd, realPath] = await Promise.all([realpath(cwd), realpath(path)])
+          const realPath = await realpath(path)
           const realGov = gov.ok ? await realpath(gov.value.governanceRoot).catch(() => null) : null
-          const rejected = writePathError(realCwd, realPath, realGov)
+          const rejected = writePathError(realPath, realGov)
           if (rejected !== null) { writeJson(res, 403, { ok: false, error: { message: rejected } }); return }
           const raw = await readFile(realPath, 'utf8')
           const tmp = `${realPath}.dsh-plan-view-tmp-${process.pid}`

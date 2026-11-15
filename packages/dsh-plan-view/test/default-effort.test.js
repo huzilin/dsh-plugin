@@ -38,8 +38,8 @@ const docSubTabs = (selEffort) => {
   return selEffort.specRaw ? ['specdoc'] : []
 }
 
-// 治理根（2026-11-15 拍板 B）：本文件只关心 .scratch 的 effort 判据，治理件
-// 一个都不放，但要给一个**存在的** project 目录——不存在会被 resolveGovernance 拒。
+// 治理根（2026-11-15 拍板 B 全量迁移）：`.scratch/` 也在 wiki 的 project 层，
+// 项目仓 cwd 只剩「定位 project」这一个作用。夹具因此写进 `<root>/wiki/auto-proj/`。
 async function govOf(root) {
   const governanceRoot = join(root, 'wiki', 'auto-proj')
   await mkdir(governanceRoot, { recursive: true })
@@ -48,7 +48,7 @@ async function govOf(root) {
 
 async function repoWith(rel, content = '') {
   const root = await mkdtemp(join(tmpdir(), 'planview-auto-'))
-  const p = join(root, rel)
+  const p = join(root, 'wiki', 'auto-proj', rel)
   await mkdir(join(p, '..'), { recursive: true })
   await writeFile(p, content)
   return root
@@ -81,8 +81,8 @@ test('single spec-only repo shows the spec sub-tab without a manual chip click',
   const defaultEffortIdx = await loadDefaultEffortIdx()
   // spec-only 实施图：有 spec.md、无 map.md（用户原话「里面有 spec 或 map」的另一支）。
   const root = await repoWith('.scratch/impl/spec.md', '# spec\n')
-  await mkdir(join(root, '.scratch', 'impl', 'tickets'), { recursive: true })
-  await writeFile(join(root, '.scratch', 'impl', 'tickets', '01-a.md'), '---\ntype: task\n---\n')
+  await mkdir(join(root, 'wiki', 'auto-proj', '.scratch', 'impl', 'tickets'), { recursive: true })
+  await writeFile(join(root, 'wiki', 'auto-proj', '.scratch', 'impl', 'tickets', '01-a.md'), '---\ntype: task\n---\n')
   const snap = await collectSnapshot(root, null, await govOf(root))
   const sel = snap.efforts.find((e) => e.dir.endsWith('impl'))
   assert.ok(sel, 'spec-only 图应被收集为 effort')
@@ -95,8 +95,8 @@ test('single spec-only repo shows the spec sub-tab without a manual chip click',
 test('multi-effort repo keeps the aggregate view (no silent hiding of other maps)', async () => {
   const defaultEffortIdx = await loadDefaultEffortIdx()
   const root = await repoWith('.scratch/map.md', '# map\n')
-  await mkdir(join(root, '.scratch', 'second'), { recursive: true })
-  await writeFile(join(root, '.scratch', 'second', 'map.md'), '# map2\n')
+  await mkdir(join(root, 'wiki', 'auto-proj', '.scratch', 'second'), { recursive: true })
+  await writeFile(join(root, 'wiki', 'auto-proj', '.scratch', 'second', 'map.md'), '# map2\n')
   const snap = await collectSnapshot(root, null, await govOf(root))
   assert.ok(snap.efforts.length >= 2, '夹具应是多图仓')
   assert.equal(defaultEffortIdx(snap.efforts.length), -1, '多图仓不得自动选中，否则其余图的票被藏起')

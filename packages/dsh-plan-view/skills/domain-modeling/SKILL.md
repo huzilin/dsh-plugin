@@ -39,7 +39,7 @@ If a `CONTEXT-MAP.md` exists at the root, the repo has multiple contexts. The ma
 
 Create files lazily — only when you have something to write. If no `CONTEXT.md` exists, create one when the first term is resolved. If no `docs/adr/` exists, create it when the first ADR is needed.
 
-> **Where they live here (2026-11-15 拍板)**: this repo's `CONTEXT.md` and `docs/adr/` are **not** in the project repo — they sit in the governance root `<wiki root>/<project>/`, alongside `.plan/` and `.archive/` (see `plan-protocol` §〇). So "create it when needed" means `mkdir -p <wiki root>/<project>/docs/adr` **in the wiki repo**, and commit there. Creating them inside the project repo produces files the plan view will never read.
+> **Where they live here (2026-11-15 拍板)**: this repo's `CONTEXT.md` and `docs/adr/` are **not** in the project repo — they sit in the governance root `<wiki root>/<project>/`, alongside `.scratch/`, `.plan/`, `.archive/` and the rest of `docs/` (see `plan-protocol` §〇). So "create it when needed" means `mkdir -p <wiki root>/<project>/docs/adr` **in the wiki repo**, and commit there. Creating them inside the project repo produces files the plan view will never read.
 
 ## During the session
 

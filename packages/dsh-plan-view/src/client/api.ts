@@ -15,7 +15,13 @@
 
 interface SessionScope {
   sessionId: string
+  /** 项目仓工作目录（会话 cwd）：只用于「新建会话」的落地目录与地址解析。 */
   cwd?: string
+  /**
+   * 治理根（2026-11-15 拍板 B 全量迁移）：`.scratch/`、`.plan/`、`.archive/`、
+   * `docs/`、`CONTEXT.md` 全住这里，路径显示相对它才有意义。
+   */
+  root?: string
 }
 
 /**
