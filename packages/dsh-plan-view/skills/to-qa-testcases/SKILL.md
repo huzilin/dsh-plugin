@@ -8,6 +8,8 @@ description: >-
 disable-model-invocation: false
 ---
 
+> **路径基准（2026-11-15 起）**：本文件里的 `.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md` 一律相对**治理根**（wiki 仓的 `<wiki 根>/<project>/`）解析；`.scratch/` 相对**项目仓根**（会话 cwd）。识别链与硬切纪律见 `plan-protocol` §〇。
+
 # to-qa-testcases（构建测例）
 
 本 skill 只做**构建测例**一件事：设计依据盘点 → 用例设计（六组）→ 可执行资产三原则。产物 = `.scratch/<effort>/qa/cases.md`（无 effort 的项目按其 docs 惯例放 `qa/cases.md`）+ 仓库 `qa/` 下可执行资产（环境一键重建 + 驱动一键复跑 + 结果可对比）。 无图归属的回测测例（SOP 回测 / 整页回测，挂不到具体工单/图）落 `.plan/qa/cases-<主题>.md`，进 plan 第一层「测例&缺陷」tab。 cases.md 落盘后给**被测票** frontmatter 回写 `qa_cases: true`（票卡「🧪 测例」徽标的数据源；后续 `qa_tested`/`qa_accepted` 由 run-qa-testcases 写）。**不执行测例、不出验收结论、不登缺陷**——那半截在 `run-qa-testcases`（跑测例 → 验收记录 → 缺陷台账 → 返工闭环）。

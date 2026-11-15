@@ -14,6 +14,41 @@ description: "The plan-ecosystem contract — where each plan skill sits, what i
 
 ---
 
+## 〇、治理根与 project 分层（2026-11-15 拍板）
+
+**治理件与工作面分居两仓。** 治理件 = 已完成决策的账（`.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md`）；工作面 = 正在推进的图（`.scratch/`）。前者跨项目共管、可跨机查阅，后者随代码走、随分支切。
+
+| 目录 | 住哪里 | 内容 |
+|:--|:--|:--|
+| `.scratch/` | **项目仓**（会话 cwd） | effort 工作面：`<slug>/` 下的 map / spec / issues / qa / ledger / assets / prototype |
+| `.plan/` | **wiki 仓的 `<project>/`** | 全局审批档、全局 qa / ledger |
+| `.archive/` | **wiki 仓的 `<project>/`** | 历史轮归档 |
+| `docs/adr/` | **wiki 仓的 `<project>/docs/adr/`** | 架构决策记录（知识层） |
+| `CONTEXT.md` | **wiki 仓的 `<project>/`** | 词汇正本 |
+
+- **project 名的唯一来源 = 会话 cwd 的 git `origin` remote 末段去 `.git`**（`git@github.com:org/repo.git` → `repo`）。**不猜**：目录名、包名、会话名都不算——它们和远端仓名可以不一致，猜错就是把 A 项目的账读成 B 项目的。
+- **wiki 根** = 环境变量 `DSH_PLAN_WIKI_ROOT`，缺省 `~/workdir/my-wiki`。治理根 = `<wiki 根>/<project>/`。
+- **硬切，无回落**：解析不出 project（非 git 仓 / 无 origin）、或 wiki 下没有该 project 目录，一律**显式报错并停下**，**不得**回落到项目仓内的旧 `.plan/`。理由：项目仓里的 `.plan/` 迁走后是无人维护的残留，读它等于拿一份过期账当真相——错数据比报错更糟（与 `cwdOf` 取不到 cwd 不落 `process.cwd()` 同一条纪律）。
+- **写侧围栏**：票面回写与原型预览只放行**会话 cwd 内**或**该 project 的治理根内**两处；跨 project 的路径一律拒（治理根只放开单个 project 子树，不放开整个 wiki 根）。
+- **视图侧**：plan-view 按工作区自动定位 project 并在头部标识（`📁 <project>`），**不提供切换**——要看别的 project，就在那个工作区的会话里开视图。单一真相源：一个视图永远只读一个 project 的账。
+- **新建 project 目录**：`mkdir -p <wiki 根>/<project>/` 即可，不需要额外登记。wiki 仓里没有这个目录时视图会报错，报错信息带上期望路径，照着建就行。
+
+---
+
+## 〇·补、lane 与 branch（2026-11-15 拍板）
+
+**lane = effort 名；branch = git 分支。** 这两个词约束的是 **agent 的行为**，不是视图的展示——plan-view 不显示它们，也不按它们过滤。
+
+- **lane（泳道）就是 effort slug 本身**，不另立词表。一个 effort = 一条并行工作线 = 一个 lane。多 agent 并发时，不同 lane 各自推进、互不阻塞；同一 lane 内的票有先后（靠 `**Blocked by:**` 表达），跨 lane 的票默认无依赖。
+  - **判据**：一条工作线值得单开 effort 的条件是「它有自己的 map 或 spec」——也就是它会被视图当成一张图加载。够不上这个门槛的零散改动**不是 lane**，直接挂在已有 effort 的票下，或走补充流程。
+  - **禁把 lane 当标签用**：不要为了「分类」给同一张图里的票标不同 lane。lane 的粒度 = effort，标到票上就没有意义了（票天然属于它所在的那个 effort）。
+- **branch = 该 effort 的落地分支**。一个 effort 对应一条 git 分支，跨 lane 不混分支：在 lane A 的分支上不得提交 lane B 的改动。
+  - **声明时机**：开工前（拿票那一刻，即 §二硬规则 3 的执行登记同一批）在票面写明本 effort 的 branch；实施会话据此切分支。分支名建议 `<effort-slug>` 或 `feat/<effort-slug>`，具体前缀随项目习惯，**但同一 effort 全周期用同一条**。
+  - **不写进 spec 正文之外的元数据**：branch 是执行事实不是设计决策，写在票面/执行登记处；spec 的 lane/branch 说明（见 `to-spec` 模板同名节）只交代「这条线叫什么、落在哪条分支、和哪些 lane 并行」——它是给下一个 agent 的接线图，不是状态机。
+  - **归档不受 branch 影响**：轮归档搬的是治理件（`.scratch/` → wiki 的 `.archive/`），与分支是否已并入主干无关。分支合并时机由人决定，不阻塞归档判据（G4 不含分支状态）。
+
+---
+
 ## 一、三条流程
 
 ### 主流程（先决策，再落地）
@@ -87,6 +122,8 @@ to-qa-testcases → run-qa-testcases ──全绿──→ 票写 qa_accepted �
 
 ## 三、文档形态约定（插件能读的前提）
 
+> **路径基准（2026-11-15 起）**：本节及以下各节里的 `.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md` 一律相对**治理根**（`<wiki 根>/<project>/`）解析；只有 `.scratch/` 相对**项目仓根**（会话 cwd）。基准定义与识别链见 §〇。写盘前先确认自己在哪个仓——在项目仓里 `mkdir .plan/` 是错的。
+
 - **目录布局总则**：**tracker 类对象（spec / map / issues 票）落 `.scratch/<feature-slug>/`**；**审批文档（拍板）留 `.plan/`**。其余按「官方有 / 官方无」分流：
   - 官方有的（`spec.md` / `map.md` / `issues/NN-<slug>.md`）→ `.scratch/<feature-slug>/`；
   - 官方没有、**与 effort 挂钩**的（qa / ledger / assets）→ `.scratch/<feature-slug>/qa|ledger|assets/`（轮内成员，随 effort 整轮归档）；
@@ -153,7 +190,7 @@ to-qa-testcases → run-qa-testcases ──全绿──→ 票写 qa_accepted �
     > **归宿（<YYYY-MM-DD>）**：→ arch §7.5 ＋ docs/<file> §3
     ```
   - **「更新完成」＝ spec 每节都有归宿行，且指向的目标确实存在。** 语义判断仍要做一次（不可免），但**完成与否由此可机械判定**，且**它同时就是「spec 可否作废」的凭据**——归宿行齐全 ⇒ 可作废；缺失 ⇒ 不可作废；
-  - **退役时点（无作废标记，2026-11-04 拍板）**：spec **退役只发生在 effort 归档**（G4 前置判据④）——凭据＝每节归宿行齐全且目标存在 ＋ 销号清单全清 ＋ 随轮 `git mv` 进 `.archive/rounds/<round-id>/`。**不设作废标记**（原「取代类状态行」写法已退役，plan-lint 检查[5] 随之退役）——搬进归档即失去 live 身份；effort 未归档期间 spec 合法存活，续批口径回写 spec 走销号分流，**不做「提前宣告作废」**（提前宣告会让续批决策失去收纳点）。销号清单全清的机械校验为加法项待立项；
+  - **退役时点（无作废标记，2026-11-04 拍板）**：spec **退役只发生在 effort 归档**（G4 前置判据④）——凭据＝每节归宿行齐全且目标存在 ＋ 销号清单全清 ＋ 随轮搬进治理根的 `.archive/rounds/<round-id>/`（跨仓搬移，见 §四）。**不设作废标记**（原「取代类状态行」写法已退役，plan-lint 检查[5] 随之退役）——搬进归档即失去 live 身份；effort 未归档期间 spec 合法存活，续批口径回写 spec 走销号分流，**不做「提前宣告作废」**（提前宣告会让续批决策失去收纳点）。销号清单全清的机械校验为加法项待立项；
   - **时点**：docs 更新钉在「**变更落 spec 那一刻**」——spec 定稿（`to-spec` 现有动作）与后续每次续批变更（销号分流）都当场 apply，**不等到「关闭 effort 后」**（那时上下文已散）。
   - **变更总线与销号清单**：effort 未关闭期间，**一切口径变更（续批拍板/缺陷修复方案）先改 spec 相应节（或追加续批节），再当场分流权威文档**——不得直改权威文档绕过 spec（变更入口单一化）。分流动作走**销号清单**：spec 附「分流清单」（节×归宿目标逐行列出），逐项适配、逐项销（形态对齐拍板档影响域清单销号）；清单全清＝spec 可退役凭据（归宿行机制的 checklist 化）。执行归属：`plan-approve` 结算涉架构/领域事实变更时，末步改 spec 并销号。
 - **文档头三字段 ＋ 正文状态行**：
@@ -230,12 +267,12 @@ to-qa-testcases → run-qa-testcases ──全绿──→ 票写 qa_accepted �
 
 ## 四、引用与过时管理（plan-archive 的职责）
 
-归档单元是**轮**：从输入端（grill / wayfinder / 补充流问题拍板）到落地链收尾的一次完整闭环。轮走完后由 `plan-archive` 把整轮迁入 `.archive/rounds/<round-id>/`。归档**定义**：整轮 `git mv` 进 `.archive/rounds/<round-id>/` ＋ 轮内引用相对化 ＋ 轮外断链巡检 ＋ `.archive/README.md` 两表更新 ＋ 前置判据核验 ＋ **完成即出检索面**（`.zcodeignore` 排 `.archive/`；DSH 侧 `excludedDirectories` 同步——归档完成 = 出检索面）。规则：
+归档单元是**轮**：从输入端（grill / wayfinder / 补充流问题拍板）到落地链收尾的一次完整闭环。轮走完后由 `plan-archive` 把整轮迁入治理根的 `.archive/rounds/<round-id>/`。归档**定义**：整轮搬进 `.archive/rounds/<round-id>/`（**跨仓**：源在项目仓 `.scratch/`、目标在 wiki 仓，两仓各提交一次；先 cp 后 rm，`git log --follow` 不跨仓） ＋ 轮内引用相对化 ＋ 轮外断链巡检 ＋ `.archive/README.md` 两表更新 ＋ 前置判据核验 ＋ **完成即出检索面**（`.zcodeignore` 排 `.archive/`；DSH 侧 `excludedDirectories` 同步——归档完成 = 出检索面）。规则：
 
 - **归档时机 = effort 全消后的轮归档**：不设独立批量归档时机——qa 中缺陷和台账全消、effort 才能翻转，全部解决后才归档；全局 qa/ledger 为**全局件（常驻组）**，常驻 `.plan/qa|ledger/`、**不随轮迁**（非轮成员——随轮走的只是图内 qa/ledger）；**但全局审批档属搭车组，随该轮一并搬**（见 §三「全局件」条生命周期表）。
 - **前置判据（G4，全满足才可搬）**：①轮内票全终态（`resolved`/`out_of_scope`）且被测票 `qa_accepted` 齐；②缺陷全关闭；③台账条目全「已销/已转票」（**只清图内台账**；全局台账不在此判据内——全局件常驻组，见 §三「全局件」条）；④spec 归宿行齐备（销号清单全清；spec 退役只发生在归档，**无作废标记**）＋审批档全 `closed`/`abandoned` 或已翻 `archived:`。未满足先补标再归档。
-- **整轮 `git mv`，目录结构原样（G3）**：源 = `.scratch/`（tracker 类）——成员相对 `.scratch/` 的路径在轮目录内原样保留，轮目录就是该轮当时 `.scratch/`（＋随轮审批档）的快照，`git log --follow` 可溯。文件搬移只发生在轮归档这一处；`plan-approve` 只翻状态、不搬文件。一轮跨多个 feature-slug 时成员按引用关系归组。
-- **头部归档标识（R1）**：归档成员**必须做头部标识**——frontmatter 增 `archived: <round-id>`（无头文件在首行加 `<!-- archived: <round-id> -->` 注释）；任何 agent 直读该文件第一眼即见「已归档、勿据以实现」。写入动作在归档 `git mv` 同批完成。
+- **整轮搬移，目录结构原样（G3）**：源 = 项目仓的 `.scratch/`（tracker 类）＋ 治理根 `.plan/approval/` 的已翻标档——成员相对源目录的路径在轮目录内原样保留，轮目录就是该轮当时 `.scratch/`（＋随轮审批档）的快照。**跨仓搬移不保留改名追溯**（搬移前查项目仓、搬移后查 wiki 仓）。文件搬移只发生在轮归档这一处；`plan-approve` 只翻状态、不搬文件。一轮跨多个 feature-slug 时成员按引用关系归组。
+- **头部归档标识（R1）**：归档成员**必须做头部标识**——frontmatter 增 `archived: <round-id>`（无头文件在首行加 `<!-- archived: <round-id> -->` 注释）；任何 agent 直读该文件第一眼即见「已归档、勿据以实现」。写入动作在归档搬移同批完成。
 - **轮内互引一律相对路径**：整树搬迁后相对引用原样存活，这是「保持目录完整」的前提（见「文档形态约定」）。
 - **轮外断链巡检，不代改（R2）**：前提 = 全量权威已收敛 docs、权威文档**禁止持有指向 tracker 区（`.plan/`/`.scratch/`）的活引用**（spec 已一次性化＋归宿行＋禁反向指向）——归档时轮外**不应存在**指向成员的活引用；巡检发现即登记协议违例（回溯写侧纪律），**只报不改**。与此联动，`to-spec` 的「决策来源」指针记在**归宿行/审批档内**（随轮归档可达），长期文档不留指向 tracker 区的指针。
 - **归档不是删**：轮外全局文档（总架构文档、`.archive/README.md`、`.plan/` 内其他活跃轮、`docs/` 等）指向被归档成员的引用，巡检登记后由该文档归属会话修复；「仍被实现引用、不能随轮归档」的成员就地加偏差声明、留在原处不搬。
@@ -275,12 +312,13 @@ to-qa-testcases → run-qa-testcases ──全绿──→ 票写 qa_accepted �
 
 用户带着 init 意图调用本 skill（「初始化 plan 目录」「init 计划工作区」「给这个仓建 .plan/.scratch」）时，为新仓库落 plan 工作区骨架。**幂等，不覆盖**：已开工的仓库重跑 init 不得改动任何既有文件。
 
-动作：
+动作（**两个仓都要动**，见 §〇）：
 
-1. `mkdir -p .plan/ledger`（全局台账目录，一账一文件 `挂账-NN-<slug>.md`；图内台账随 effort 建在 `.scratch/<effort>/ledger/`）。
-2. `.plan/README.md` **不存在才**按下方模板落盘（`<YYYY-MM-DD>` 换当日；指针区占位换项目实况）；**已存在则报告现状、零改动**——README 的后续维护归收口会话，受「形态契约变更回扫」条款覆盖。
-3. 其余目录**不预建**：`map.md` / `issues/` 由 wayfinder / to-tickets 首次产出时创建，`spec.md` 由 to-spec 首次产出时创建，`qa/` 由测试 skill 首次落盘时创建，`.archive/` 由 plan-archive 首轮归档时创建——空目录不进 git，预建只会制造「看起来有结构」的假象。
-4. 收尾跑 plan-lint（脚本随 plan 系 skill 安装，扫 `.scratch/` 与 `.plan/` 两治理目录）：0 发现为初始化完成。
+0. **先定位 project 与治理根**：读会话 cwd 的 `git remote get-url origin`，取末段去 `.git` 得 project；治理根 = `<wiki 根>/<project>/`（wiki 根 = `$DSH_PLAN_WIKI_ROOT`，缺省 `~/workdir/my-wiki`）。**解析不出来就停下问人**——不要拿目录名当 project 名兜底（猜错等于把账记到别人头上）。wiki 仓还没 clone 的话先 `git clone` 它（clone 地址由人给，不猜）。
+1. **wiki 仓**：`mkdir -p <治理根>/.plan/ledger`（全局台账目录，一账一文件 `挂账-NN-<slug>.md`；图内台账随 effort 建在项目仓的 `.scratch/<effort>/ledger/`）。
+2. **wiki 仓**：`.plan/README.md` **不存在才**按下方模板落盘（`<YYYY-MM-DD>` 换当日；指针区占位换项目实况）；**已存在则报告现状、零改动**——README 的后续维护归收口会话，受「形态契约变更回扫」条款覆盖。
+3. **项目仓**：`.scratch/` 目录本身也**不预建**——它由 wayfinder / to-spec 首次产出时创建（空目录不进 git）。其余同理：`map.md` / `issues/` 由 wayfinder / to-tickets 首次产出时创建，`spec.md` 由 to-spec 首次产出时创建，`qa/` 由测试 skill 首次落盘时创建；治理根的 `.archive/` 由 plan-archive 首轮归档时创建。预建只会制造「看起来有结构」的假象。
+4. 收尾跑 plan-lint（脚本随 plan 系 skill 安装）：项目仓扫 `.scratch/`、wiki 仓的治理根扫 `.plan/`——**两次调用，两个 cwd**。0 发现为初始化完成。
 
 README 模板：
 
@@ -294,13 +332,18 @@ origin: proactive
 
 # 计划工作区索引与流程清单
 
-本仓规划共享记忆分两目录（提交入库）：`.scratch/` 放 tracker 类（spec/map/issues 票＋图内 qa/ledger/assets），`.plan/` 放审批文档与全局 qa/ledger。目录约定（契约正本 = 全局 skill `plan-protocol`）：
+本项目的规划共享记忆**分居两仓**（2026-11-15 拍板）：**项目仓**只放工作面 `.scratch/`；**wiki 仓**的 `<wiki 根>/<project>/` 放全部治理件（`.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md`）。project 名 = 项目仓 `origin` remote 末段去 `.git`；视图按此自动定位。目录约定（契约正本 = 全局 skill `plan-protocol` §〇/§三）：
 
+**项目仓（工作面）**
 - `.scratch/<feature-slug>/`：`map.md`（有它才是 effort，才会被视图加载）+ `issues/NN-<slug>.md`（一票一文件）+ `spec.md`
-- `.scratch/<slug>/qa|ledger|assets/`：图内测例/缺陷/台账/调研笔记（随 effort 归档）
+- `.scratch/<slug>/qa|ledger|assets|prototype/`：图内测例/缺陷/台账/调研笔记/原型产物（随 effort 归档）
+
+**wiki 仓的 `<project>/`（治理件）**
 - `.plan/` 只放**全局件**（封闭三件套，正本见全局 skill `plan-protocol`「全局件」条）：`.plan/approval/` 全局审批文档（根层形状仅存量兼容）、`.plan/qa/` 无图归属缺陷与回测测例、`.plan/ledger/` 全局挂账台账；清单外新目录不得落 `.plan/`（plan-lint 检查[6]守门）
-- `docs/research/`：调研/复盘文档；`docs/requirements/`：需求文档（文件名含 effort slug）
-- `.tmp/`：一次性交接/审计（出检索面）；`.archive/`：整轮归档（由 plan-archive 迁入）
+- `CONTEXT.md`：词汇正本；`docs/adr/`：架构决策记录
+- `.archive/`：整轮归档（由 plan-archive 迁入）
+
+**项目仓的知识层（未迁，跟代码走）**：`docs/architecture.md`（架构唯一正本）、`docs/research/`（调研/复盘）、`docs/requirements/`（需求文档，文件名含 effort slug）、`.tmp/`（一次性交接/审计，出检索面）。
 
 收口纪律：票面终态 = `resolved`（不分票型，允许附日期）、执行中 = `claimed`（票态词表正本见 §三「票面 `Status:` 词表」，本节不另立）；收口动作（implement / plan-sync / 测例执行 / 缺陷诊断 / plan-approve）收尾跑 plan-lint，0 发现或当轮修复。
 

@@ -5,7 +5,7 @@ description: Build and sharpen a project's domain model. Use when the user wants
 
 # Domain Modeling
 
-Actively build and sharpen the project's domain model as you design. This is the *active* discipline — challenging terms, inventing edge-case scenarios, and writing the glossary and decisions down the moment they crystallise. (Merely *reading* `CONTEXT.md` for vocabulary is not this skill — that's a one-line habit any skill can do. This skill is for when you're changing the model, not just consuming it.)
+Actively build and sharpen the project's domain model as you design.（本仓 plan 生态：`CONTEXT.md` 与 `docs/adr/` 住**治理根** `<wiki 根>/<project>/`，不在项目仓——见 `plan-protocol` §〇）  This is the *active* discipline — challenging terms, inventing edge-case scenarios, and writing the glossary and decisions down the moment they crystallise. (Merely *reading* `CONTEXT.md` for vocabulary is not this skill — that's a one-line habit any skill can do. This skill is for when you're changing the model, not just consuming it.)
 
 ## File structure
 
@@ -38,6 +38,8 @@ If a `CONTEXT-MAP.md` exists at the root, the repo has multiple contexts. The ma
 ```
 
 Create files lazily — only when you have something to write. If no `CONTEXT.md` exists, create one when the first term is resolved. If no `docs/adr/` exists, create it when the first ADR is needed.
+
+> **Where they live here (2026-11-15 拍板)**: this repo's `CONTEXT.md` and `docs/adr/` are **not** in the project repo — they sit in the governance root `<wiki root>/<project>/`, alongside `.plan/` and `.archive/` (see `plan-protocol` §〇). So "create it when needed" means `mkdir -p <wiki root>/<project>/docs/adr` **in the wiki repo**, and commit there. Creating them inside the project repo produces files the plan view will never read.
 
 ## During the session
 

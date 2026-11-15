@@ -3,6 +3,8 @@ name: diagnosing-bugs
 description: Diagnosis loop for hard bugs and performance regressions. Use when the user says "diagnose"/"debug this", or reports something broken/throwing/failing/slow.
 ---
 
+> **路径基准（2026-11-15 起）**：本文件里的 `.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md` 一律相对**治理根**（wiki 仓的 `<wiki 根>/<project>/`）解析；`.scratch/` 相对**项目仓根**（会话 cwd）。识别链与硬切纪律见 `plan-protocol` §〇。
+
 # Diagnosing Bugs
 
 A discipline for hard bugs. Skip phases only when explicitly justified.
@@ -154,4 +156,4 @@ Required before declaring done:
 - [ ] All `[DEBUG-...]` instrumentation removed (`grep` the prefix)
 - [ ] Throwaway prototypes deleted (or moved to a clearly-marked debug location)
 - [ ] The hypothesis that turned out correct is stated in the commit / PR message, so the next debugger learns
-- [ ] If this pass wrote to the plan dirs (defect file, ticket, ledger), re-run plan-lint — `bash <this skill's directory>/scripts/plan-lint.sh <repo>/.scratch <repo>/.plan` (pass whichever of the two exists) — and end green, or fix what it finds in the same pass
+- [ ] If this pass wrote to the plan dirs (defect file, ticket, ledger), re-run plan-lint — `bash <this skill's directory>/scripts/plan-lint.sh <repo>/.scratch <治理根>/.plan` (pass whichever of the two exists; `.scratch` is in the project repo, `.plan` in the wiki governance root) — and end green, or fix what it finds in the same pass

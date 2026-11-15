@@ -11,6 +11,8 @@ description: >-
 disable-model-invocation: true
 ---
 
+> **路径基准（2026-11-15 起）**：本文件里的 `.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md` 一律相对**治理根**（wiki 仓的 `<wiki 根>/<project>/`）解析；`.scratch/` 相对**项目仓根**（会话 cwd）。识别链与硬切纪律见 `plan-protocol` §〇。
+
 # plan-loop（收口循环）
 
 本 skill 是 plan 生态的**循环驱动器**：不发明任何单据格式与状态词，只按 `plan-protocol` skill（公共协议层）的形态契约与交接契约，把治理目录里既有单据一轮轮推到终态。三条流程、票面词表、台账恢复口径、缺陷状态机，均以 `plan-protocol` skill 为准。

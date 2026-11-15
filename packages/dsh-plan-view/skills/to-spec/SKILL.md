@@ -4,11 +4,13 @@ description: Turn the current conversation into a spec, saved to `.scratch/<feat
 disable-model-invocation: true
 ---
 
+> **路径基准（2026-11-15 起）**：本文件里的 `.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md` 一律相对**治理根**（wiki 仓的 `<wiki 根>/<project>/`）解析；`.scratch/` 相对**项目仓根**（会话 cwd）。识别链与硬切纪律见 `plan-protocol` §〇。
+
 This skill takes the current conversation context and codebase understanding and produces a spec (you may know this document as a PRD). Do NOT interview the user — just synthesize what you already know.
 
 ## Process
 
-1. Explore the repo to understand the current state of the codebase, if you haven't already. If a `CONTEXT.md` glossary exists at the repo root, use its vocabulary throughout the spec; respect any ADRs in `docs/adr/` in the area you're touching. If neither exists, proceed silently.
+1. Explore the repo to understand the current state of the codebase, if you haven't already. If a `CONTEXT.md` glossary exists **in the governance root** (`<wiki root>/<project>/CONTEXT.md` — not the project repo; see plan-protocol §〇), use its vocabulary throughout the spec; respect any ADRs in the governance root's `docs/adr/` in the area you're touching. If neither exists, proceed silently.
 
    **Read the architecture charter first (if one exists).** Many repos keep a single architecture source of truth — e.g. a repo-root `docs/architecture.md` (self-declared "全局架构唯一正本"). Before writing a spec, read it so the new work slots onto the real layering, domain boundaries, state machines, and contract boundaries rather than re-deciding settled facts. Respect its document map (usually a "文档地图" section) as the pointer layer — do not duplicate what it already states; reference it.
 
@@ -16,7 +18,9 @@ This skill takes the current conversation context and codebase understanding and
 
 Check with the user that these seams match their expectations.
 
-3. Write the spec using the template below, then save it to `.scratch/<slug>/spec.md`, where `<slug>` is a short kebab-case name for the work (reuse the directory if one already exists for this effort). Create the directory if needed — `.scratch/` is committed to version control; it is the project's shared planning memory (tracker layer; approvals live in `.plan/`). Tell the user the path.
+3. Write the spec using the template below, then save it to `.scratch/<slug>/spec.md`, where `<slug>` is a short kebab-case name for the work (reuse the directory if one already exists for this effort). Create the directory if needed — `.scratch/` lives in the **project repo** and is committed to version control; it is the effort's working surface (tracker layer). Approvals, archive, ADRs and CONTEXT.md live in the **wiki repo** under `<wiki root>/<project>/` (plan-protocol §〇). Tell the user the path.
+
+   **Lane and branch are part of the spec** (2026-11-15 拍板): the template's `## Lane & Branch` section names this effort's lane (= the effort slug) and its git branch, and lists the parallel lanes it shares a change surface with. Write it before the user stories — it is what the next agent reads to know which branch to work on and what not to collide with.
 
 <spec-template>
 
@@ -27,6 +31,26 @@ The problem that the user is facing, from the user's perspective.
 ## Solution
 
 The solution to the problem, from the user's perspective.
+
+## Lane & Branch
+
+这条工作线叫什么、落在哪条分支、和哪些工作线并行。**给下一个 agent 的接线图**，不是状态机——状态在票面，这里只交代拓扑。
+
+- **Lane**：本 effort 的泳道名 = `<effort-slug>`（与 `.scratch/<slug>/` 目录名一致，不另起别名）。lane 的粒度是 effort，**不要**在这节里给不同票分派不同 lane——票天然属于它所在的那个 effort。
+- **Branch**：本 effort 的落地分支（如 `<slug>` 或 `feat/<slug>`，前缀随项目习惯）。**同一 effort 全周期用同一条**；跨 lane 不混分支——在 lane A 的分支上不提交 lane B 的改动。
+- **并行关系**：与哪些 lane 同时在跑、有无共享改动面。跨 lane 的依赖**不走 `**Blocked by:**`**（那个字段只表达同一 effort 内票与票的先后）；跨 lane 的协调写在两边的这一节里互相点名。
+- **合并时机**：分支并入主干的判断归人（什么条件下并、谁并），spec 只记约定，不承诺日期。
+
+<lane-branch-example>
+## Lane & Branch
+
+- Lane：`plan-view-wiki`（= `.scratch/plan-view-wiki/`）
+- Branch：`plan-view-wiki`
+- 并行：`qa-skill-merge` 同时在跑，改的是 `skills/` 同一批文件，落地前两边互相 rebase
+- 合并：`qa-skill-merge` 收口后一起并主干（先它后本 lane）
+</lane-branch-example>
+
+若本 effort 单线推进、无并行线、分支就是常规特性分支，**写一行 `Lane: <slug>；Branch: <slug>；无并行 lane`** 即可——这节存在的意义是让接手者不必猜，不是让人填表。
 
 ## User Stories
 

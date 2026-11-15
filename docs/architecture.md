@@ -28,7 +28,7 @@
       ↓                    ↓
    各 skill 的方法      插件读取层
  （wayfinder/to-tickets/  （PlanView.tsx
-  implement*/to-spec…）    按协议解析 .plan/）
+  implement*/to-spec…）    按协议解析治理根）
       │                    │
       └─────────┬──────────┘
                 ↓
@@ -94,11 +94,15 @@ QA 流程： to-qa-testcases → run-qa-testcases →（有缺陷）diagnosing-b
 | 文档 | 职能 |
 |:--|:--|
 | **本文** `docs/architecture.md` | 架构唯一正本（横向事实） |
-| `CONTEXT.md` | **词汇正本**（glossary）——只收词与一句定义 |
-| `docs/adr/` | 架构决策记录（单次决策的取舍与理由） |
+| `CONTEXT.md`（**wiki 仓** `<wiki 根>/<project>/`） | **词汇正本**（glossary）——只收词与一句定义 |
+| `docs/adr/`（**wiki 仓** `<wiki 根>/<project>/docs/adr/`） | 架构决策记录（单次决策的取舍与理由） |
 | `packages/dsh-plan-view/skills/plan-protocol/SKILL.md` | **契约正本**——单据形态、流程、交接契约 |
 | `docs/requirements/` | 需求文档（文件名含 effort slug）；在役：`global-items-全局件治理.md` |
-| `.plan/` | 规划共享记忆（effort／票／拍板档）；契约见 `plan-protocol` |
+| `.plan/`（**wiki 仓** `<wiki 根>/<project>/`） | 全局审批档与全局 qa/ledger；契约见 `plan-protocol` §〇 |
+| `.archive/`（**wiki 仓** `<wiki 根>/<project>/`） | 历史轮归档 |
+| `.scratch/`（本仓） | effort 工作面：map／spec／issues／qa／ledger／assets／prototype |
+
+> **2026-11-15 拆仓拍板**：治理件（`.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md`）已迁至独立 wiki 仓 `my-wiki` 的 `<project>/` 下，project 名 = 本仓 `origin` remote 末段（`dsh-plugin`）。知识层（本文、`docs/research/`、`docs/requirements/`）**不迁**——它们跟代码走、随 PR 评审。视图按工作区自动定位 project，硬切无回落。
 
 ## 七、决策来源
 

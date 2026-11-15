@@ -4,6 +4,8 @@ description: Break a plan, spec, or the current conversation into a set of trace
 disable-model-invocation: true
 ---
 
+> **路径基准（2026-11-15 起）**：本文件里的 `.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md` 一律相对**治理根**（wiki 仓的 `<wiki 根>/<project>/`）解析；`.scratch/` 相对**项目仓根**（会话 cwd）。识别链与硬切纪律见 `plan-protocol` §〇。
+
 # To Tickets
 
 **本 skill 是 plan 流程的环节之一（落地链第二环）。** 它的上游 / 下游 / 交接契约（输入必须是 spec 或待拍板文档、不得手搓票格式）与文档形态约定，见 `plan-protocol` skill（公共协议层）。Break a plan, spec, or conversation into a set of **tickets** — tracer-bullet vertical slices, each declaring the tickets that **block** it.
@@ -16,7 +18,7 @@ Work from whatever is already in the conversation context. If the user passes a 
 
 ### 2. Explore the codebase (optional)
 
-If you have not already explored the codebase, do so to understand the current state of the code. If a `CONTEXT.md` glossary exists at the repo root, ticket titles and descriptions should use its vocabulary; respect ADRs in `docs/adr/` in the area you're touching. If neither exists, proceed silently.
+If you have not already explored the codebase, do so to understand the current state of the code. If a `CONTEXT.md` glossary exists in the governance root, ticket titles and descriptions should use its vocabulary; respect ADRs in the governance root's `docs/adr/` in the area you're touching. If neither exists, proceed silently.
 
 Look for opportunities to prefactor the code to make the implementation easier. "Make the change easy, then make the easy change."
 

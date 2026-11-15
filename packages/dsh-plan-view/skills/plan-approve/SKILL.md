@@ -4,6 +4,8 @@ description: Settle the plan documents waiting on you — read every pending doc
 disable-model-invocation: true
 ---
 
+> **路径基准（2026-11-15 起）**：本文件里的 `.plan/`、`.archive/`、`docs/adr/`、`CONTEXT.md` 一律相对**治理根**（wiki 仓的 `<wiki 根>/<project>/`）解析；`.scratch/` 相对**项目仓根**（会话 cwd）。识别链与硬切纪律见 `plan-protocol` §〇。
+
 **本 skill 是 plan 流程的环节之一。** 它的位置、上游（to-approval）、下游（无——落票等下游动作由各域原生载体驱动：spec 归 to-spec 流、票归票文件与 plan-loop「定案未拆票」行动行；整轮归档归 plan-archive）、交接契约与文档形态约定，见 `plan-protocol` skill（公共协议层，先读那份再读本文件的 how）。
 
 You have decisions waiting. They are scattered across the `.plan/` documents that carry `status: pending`, some written days ago, some overtaken by later work, some still live. Reading them one at a time to find out which is which is the work this skill removes.
@@ -12,7 +14,7 @@ You have decisions waiting. They are scattered across the `.plan/` documents tha
 
 ## Process
 
-1. **Run the drift lint first.** The lint script ships inside this skill: `bash <this skill's directory>/scripts/plan-lint.sh <repo>/.plan` (resolve the directory from where you loaded this SKILL.md). It read-only reports the structural problems that make this pass unreliable: a ticket id with more than one home, an effort holding `tickets/` with no `map.md` (so the plan view silently skips it), and status-header violations. Fix or report what it finds before reading items — a document that is not in the set you collected cannot be settled, and that is exactly the drift this skill exists to catch. If the script is missing, the skill install itself is broken — report that drift, do not silently degrade to a manual check. If the repo also keeps a machine-readable terms list (its terminology SOP names the path — novel: `tools/terms.txt`), pass `--terms <path>`: check [7] then asserts zero unmarked term residue across the whole live tree and warns on glossary words that hit nothing anywhere (a typo in the list would otherwise be silent green). Never wrap that output in `rtk` — its compression has been proven to distort counts.
+1. **Run the drift lint first.** The lint script ships inside this skill: `bash <this skill's directory>/scripts/plan-lint.sh <治理根>/.plan` (resolve the directory from where you loaded this SKILL.md; `.plan/` lives in the wiki governance root `<wiki 根>/<project>/`, not the project repo). It read-only reports the structural problems that make this pass unreliable: a ticket id with more than one home, an effort holding `tickets/` with no `map.md` (so the plan view silently skips it), and status-header violations. Fix or report what it finds before reading items — a document that is not in the set you collected cannot be settled, and that is exactly the drift this skill exists to catch. If the script is missing, the skill install itself is broken — report that drift, do not silently degrade to a manual check. If the repo also keeps a machine-readable terms list (its terminology SOP names the path — novel: `tools/terms.txt`), pass `--terms <path>`: check [7] then asserts zero unmarked term residue across the whole live tree and warns on glossary words that hit nothing anywhere (a typo in the list would otherwise be silent green). Never wrap that output in `rtk` — its compression has been proven to distort counts.
 
 2. **Collect the pending set.** Find every markdown document under `.plan/` whose **body** carries `**Status:** pending` (frontmatter `status: pending` is the legacy carrier — still read, since存量 may not be migrated). Also check the repo's own in-flight ledger (a plan or roadmap document listing open questions) — an item can be live there without a document of its own.
 
@@ -64,7 +66,7 @@ You have decisions waiting. They are scattered across the `.plan/` documents tha
 
    Then add the stale-marker to any section whose items are gone: what replaced it, when, and what the document is still good for. Never leave a document at `pending` once its items are settled — that is precisely the lie this skill exists to catch.
 
-8. **Leave settled documents in place — file movement belongs to the round archive.** Do not `git mv` closed documents out of `.plan/` here. Every document is a member of the round that raised it (the grill / wayfinder / problem-report → impl chain), and moving one file alone breaks that round's directory integrity. When the round completes, `plan-archive` moves the whole round into `.archive/rounds/<round-id>/` in one piece. This step advances statuses (step 7) and moves nothing — so no path sweep is needed here either.
+8. **Leave settled documents in place — file movement belongs to the round archive.** Do not move closed documents out of `.plan/` here. Every document is a member of the round that raised it (the grill / wayfinder / problem-report → impl chain), and moving one file alone breaks that round's directory integrity. When the round completes, `plan-archive` moves the whole round into the governance root's `.archive/rounds/<round-id>/` in one piece (cross-repo: source in the project repo, target in the wiki repo). This step advances statuses (step 7) and moves nothing — so no path sweep is needed here either.
 
 9. **Open anything the human must read now.** A document that needs a ruling, or that records one, goes to the sidebar. A path alone makes them go fetch it.
 

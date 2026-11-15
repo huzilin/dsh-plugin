@@ -102,7 +102,8 @@
 #   # 治理目录时跳过检查[1]-[6]、只跑检查[7]（无词表仓不受影响）
 #   # --ledger 省略时取 $SEMANTICA_KG_PATH，再回落 ~/workdir/semantica/data/kg.json；
 #   # 账本文件不存在则检查[11]整体跳过
-#   # 检查[12] 扫仓根 CONTEXT.md（PWD / 上级 / git 根），规则见 plan-protocol §三
+#   # 检查[12] 扫 CONTEXT.md（治理根 = 传入 .plan 的父目录；另含 PWD / 上级 /
+#   #   git 根兼容旧布局），规则见 plan-protocol §三
 #   # 检查[13] 扫治理目录下 qa/*.md 的「前置态甩锅」，规则见 data-construction.md
 # 退出码：0=无发现，1=有发现，2=用法错误。
 #
@@ -621,6 +622,16 @@ GR=$(git rev-parse --show-toplevel 2>/dev/null || true)
 if [ -n "$GR" ] && [ -f "$GR/CONTEXT.md" ]; then
   GB_ROOTS="$GB_ROOTS $GR"
 fi
+# 2026-11-15 拍板（治理件迁 wiki 仓）：CONTEXT.md 现在住**治理根**——即传入的
+# `.plan` 目录的父目录（`<wiki 根>/<project>/CONTEXT.md`）。PWD/git 根那三处是
+# 项目仓，硬切后那里不再有 CONTEXT.md，故补这条按治理目录反查。
+for PD in $PLAN_DIRS; do
+  case "${PD##*/}" in
+    .plan)
+      gr=$(dirname "$PD")
+      [ -f "$gr/CONTEXT.md" ] && GB_ROOTS="$GB_ROOTS $gr" ;;
+  esac
+done
 # 去重（同一文件可能被 PWD/.. 与 git 根重复命中）
 GB_FILES=""
 GB_SEEN=""
