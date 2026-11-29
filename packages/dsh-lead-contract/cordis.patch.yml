@@ -1,0 +1,13 @@
+# dsh-lead-contract bundle patch —— 只给 root agent 注入两段工作契约。
+#
+# 为什么挂 Host 层而不是做成一个 preset：判 root 的判据是运行时算的
+# （`ctx.subagents.rootOf(agent) === agent`，普通顶层 agent 解析为自身、子代理解析到
+# lead），与任何 preset 的 plugins 快照无关。挂进 preset 就得整份照抄那份字面清单，
+# 于是第三方 preset（如 dsh-claude-preset）升级后我们这份会静默过期；Host 层没有这个
+# 问题，preset 怎么升都不影响本契约。
+#
+# 生效范围：本进程内每个 root agent（DSH 里 root 名恒为 lead）。子代理在 `agent/created`
+# 时 rootOf 解析到 lead、不等于自身，故不注入。
+- insert:
+    - id: dsh-lead-contract
+      name: 'dsh-lead-contract'

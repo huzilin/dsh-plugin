@@ -12,6 +12,7 @@ dsh-plugin/
     ├── dsh-approve/      # 命令白名单插件
     ├── dsh-mobile-door/  # 手机 / iPad 进门页（局域网自动登录）
     ├── dsh-plan-view/    # Plan 标签页（客户端）
+    ├── dsh-lead-contract/ # 只给 root agent（lead）注入工作契约
     └── dsh-tool-deny/    # 预设级工具裁剪（省 token）
 ```
 

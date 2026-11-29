@@ -1,0 +1,32 @@
+{
+  "name": "dsh-lead-contract",
+  "version": "0.1.0",
+  "description": "Host-scoped plugin: inject the author↔lead decision contract and the lead→subagent dispatch skeleton into the root agent's system prompt only — subagents resolve to their root and receive nothing.",
+  "type": "module",
+  "main": "src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "keywords": [
+    "deepseek",
+    "harness",
+    "dsh",
+    "dsh-plugin",
+    "lead",
+    "contract",
+    "subagent"
+  ],
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1"
+  }
+}
