@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { apply, isRootAgent, name, inject } from '../src/index.mjs';
+import * as mod from '../src/index.mjs';
+import { apply, isRootAgent, name } from '../src/index.mjs';
 import { AUTHOR_CONTRACT, DISPATCH_CONTRACT, SECTIONS } from '../src/contract.mjs';
 
 /** 造一个能被 apply 监听、并按 agent 分别收集 section 的假 ctx。 */
@@ -12,7 +13,7 @@ function harness(rootOf) {
     on(event, cb) {
       if (event === 'agent/created') listeners.push(cb);
     },
-    subagents: { rootOf },
+    subagents: rootOf ? { rootOf } : undefined,
   };
   const makeAgent = (id) => {
     const registered = [];
@@ -35,9 +36,9 @@ function harness(rootOf) {
   return { ctx, makeAgent, created };
 }
 
-test('包声明：名字与必需服务', () => {
+test('包声明：名字，且不声明必需服务（否则无委派能力的进程整条不激活）', () => {
   assert.equal(name, 'dsh-lead-contract');
-  assert.deepEqual(inject, ['subagents']);
+  assert.equal(mod.inject, undefined);
 });
 
 test('root agent 拿到两段契约，顺序、名字、不插值', () => {
@@ -62,6 +63,24 @@ test('子代理（rootOf 解析到 lead）什么都不拿', () => {
   apply(h.ctx);
   const child = h.makeAgent('reviewer');
   assert.deepEqual(h.created(child), []);
+});
+
+test('没有 subagents 服务时按 root 注入（无委派能力⇒不存在子代理）', () => {
+  const h = harness(undefined);
+  apply(h.ctx);
+  const agent = h.makeAgent('lead');
+  assert.equal(h.created(agent).length, 2);
+  assert.equal(isRootAgent(h.ctx, agent), true);
+});
+
+test('subagents 服务在但取用时抛错，同样按 root 处理', () => {
+  const ctx = {
+    on() {},
+    get subagents() {
+      throw new Error('SERVICE_UNAVAILABLE');
+    },
+  };
+  assert.equal(isRootAgent(ctx, { id: 'lead' }), true);
 });
 
 test('rootOf 抛错（未托管的委派 agent）按「不是 root」处理，不注入也不炸', () => {

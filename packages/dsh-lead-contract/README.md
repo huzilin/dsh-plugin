@@ -63,6 +63,10 @@ node --test test/*.test.mjs
 - `subagent_fork` 派出的子代理**继承父 preset**，但本插件判的是 `rootOf`，与 preset 无关，
   所以 fork 子代理同样拿不到契约。
 - workflow 内部起的子代理同样走 `rootOf`，同样拿不到。
+- 本插件**不声明 `inject`**。cordis 的 `inject` 只有必需形态，声明 `subagents` 会让「没有委派
+  能力的进程」整条不激活；改成惰性取用后，`ctx.subagents` 缺席时按 root 注入——委派必须经过
+  该服务，它缺席就不可能存在子代理，故等价判据成立。
+- 任何把 persona 设成 `complete: true` 的 preset 会压掉本契约（它会压掉除自身外的所有 section）。
 
 ## License
 
