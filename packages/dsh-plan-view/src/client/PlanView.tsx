@@ -1788,7 +1788,10 @@ function EffortChips({ efforts, all, effortIdx, setEffortIdx, countFor, totalCou
             const accent = done ? '#4ed17e' : ACCENT
             const specOnly = e.mapRaw === ''
             return (
-              <span key={e.dir} onClick={() => setEffortIdx(i)} title={`${e.dir}${specOnly ? '（spec-only 实施图：无 map.md，凭 spec.md 加载，工单页无 Destination）' : ''}${done ? '（全部工单已验收）' : ''}`} style={{ fontSize: 11.5, padding: '4px 12px', borderRadius: 999, cursor: 'pointer', border: `1px solid ${on ? accent : done ? '#4ed17e55' : BORDER}`, color: on || done ? accent : TEXT_FAINT, background: on ? `${accent}22` : 'transparent' }}>
+              <span key={e.dir} onClick={() => {
+                setEffortIdx(i)
+                void navigator.clipboard?.writeText(e.dir.split('/').pop() ?? e.dir).catch(() => {})
+              }} title={`${e.dir}（点击复制名称）${specOnly ? '（spec-only 实施图：无 map.md，凭 spec.md 加载，工单页无 Destination）' : ''}${done ? '（全部工单已验收）' : ''}`} style={{ fontSize: 11.5, padding: '4px 12px', borderRadius: 999, cursor: 'pointer', border: `1px solid ${on ? accent : done ? '#4ed17e55' : BORDER}`, color: on || done ? accent : TEXT_FAINT, background: on ? `${accent}22` : 'transparent' }}>
                 {kind ? MAP_KIND_META[kind].icon : '🗺️'} {e.dir.split('/').pop()}{specOnly ? ' 📄' : ''} <span style={{ opacity: .7 }}>{countFor(e.dir)}</span>
               </span>
             )
@@ -1801,7 +1804,7 @@ function EffortChips({ efforts, all, effortIdx, setEffortIdx, countFor, totalCou
   )
 }
 
-function OverviewView({ tickets, efforts, cases, tests, defects, ledgers, effortIdx, setEffortIdx, planDir, scope, ctx, sessions, onChanged, readOnly }: {
+function OverviewView({ tickets, efforts, cases, tests, defects, ledgers, effortIdx, setEffortIdx, planDir, scope, governance, ctx, sessions, onChanged, readOnly }: {
   tickets: ParsedTicket[]
   efforts: { dir: string; mapRaw: string; specRaw?: string }[]
   cases: ParsedTicket[]
@@ -1812,6 +1815,7 @@ function OverviewView({ tickets, efforts, cases, tests, defects, ledgers, effort
   setEffortIdx: (i: number) => void
   planDir: string
   scope: SessionScope
+  governance: Governance | null
   ctx: any
   sessions: Map<string, SessionSummary>
   onChanged: () => void
@@ -1886,6 +1890,16 @@ function OverviewView({ tickets, efforts, cases, tests, defects, ledgers, effort
   )
   return (
     <div style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {governance !== null && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <span
+            title={`治理根：${governance.root}\n（project 由会话工作目录的 git origin 仓名确定；wiki 根 ${governance.wikiRoot}）`}
+            style={{ fontSize: 11, color: TEXT_DIM, fontFamily: 'ui-monospace,Menlo,monospace', padding: '2px 6px', border: `1px solid ${BORDER}`, borderRadius: 6, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+          >
+            📁 {governance.project}
+          </span>
+        </div>
+      )}
       <EffortChips efforts={efforts} all={tickets} effortIdx={effortIdx} setEffortIdx={setEffortIdx}
         countFor={dir => tickets.filter(t => inEffort(t, dir) && ticketKind(t) === 'ticket').length}
         totalCount={tickets.filter(t => ticketKind(t) === 'ticket' && t.effort !== ROOT_GROUP).length} />
@@ -2577,7 +2591,7 @@ export function PlanView(props: { ctx: any; sessionId?: string }) {
       )}
       {top === 'guide' && <GuideView scope={scope} />}
       {top === 'ledger' && <LedgerView ledgers={globalLedgers} mapTickets={mapTickets} scope={scope} ctx={ctx} sessions={sessions} onChanged={onChanged} readOnly={readOnly} />}
-      {top === 'overview' && <OverviewView tickets={all} efforts={data.efforts} cases={cases} tests={qaTests} defects={defects} ledgers={ledgers} effortIdx={effortIdx} setEffortIdx={setEffortIdx} planDir={planDir} scope={scope} ctx={ctx} sessions={sessions} onChanged={onChanged} readOnly={readOnly} />}
+      {top === 'overview' && <OverviewView tickets={all} efforts={data.efforts} cases={cases} tests={qaTests} defects={defects} ledgers={ledgers} effortIdx={effortIdx} setEffortIdx={setEffortIdx} planDir={planDir} scope={scope} governance={governance} ctx={ctx} sessions={sessions} onChanged={onChanged} readOnly={readOnly} />}
     </div>
   )
 }
