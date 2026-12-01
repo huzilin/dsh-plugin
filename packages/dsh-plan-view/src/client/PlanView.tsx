@@ -2409,18 +2409,6 @@ export function PlanView(props: { ctx: any; sessionId?: string }) {
         {/* The files change outside this view — another session writes them, or
             this one does. Re-reading is the only way to see that. */}
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
-          {/* project 标识（2026-11-15 拍板 B）：治理件住独立 wiki 仓，按 project 分层，
-              视图按工作区 git origin 自动定位——**只标识、不提供切换**（单一真相源：
-              要看别的 project 就在那个工作区的会话里开视图）。悬停给出 wiki 绝对路径，
-              排查「数据到底读的是哪份」时不用猜。 */}
-          {governance !== null && (
-            <span
-              title={`治理根：${governance.root}\n（project 由会话工作目录的 git origin 仓名确定；wiki 根 ${governance.wikiRoot}）`}
-              style={{ fontSize: 11, color: TEXT_DIM, fontFamily: 'ui-monospace,Menlo,monospace', padding: '2px 6px', border: `1px solid ${BORDER}`, borderRadius: 6, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-            >
-              📁 {governance.project}
-            </span>
-          )}
           {/* 字号（2026-10-02 用户需求）：只有百分比与加减号，不带「字号」和 A 字符
               ——按钮自带 title/aria-label 说明用途，视觉上不占位。
               根节点 zoom 让整个子树等比缩放（含本控件自身，故调大后控件也跟着

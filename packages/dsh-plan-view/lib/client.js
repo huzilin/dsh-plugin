@@ -4289,68 +4289,49 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 								alignItems: "center",
 								gap: 6
 							},
-							children: [
-								governance !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-									title: `治理根：${governance.root}\n（project 由会话工作目录的 git origin 仓名确定；wiki 根 ${governance.wikiRoot}）`,
-									style: {
-										fontSize: 11,
-										color: TEXT_DIM,
-										fontFamily: "ui-monospace,Menlo,monospace",
-										padding: "2px 6px",
-										border: `1px solid ${BORDER}`,
-										borderRadius: 6,
-										maxWidth: 220,
-										overflow: "hidden",
-										textOverflow: "ellipsis",
-										whiteSpace: "nowrap"
-									},
-									children: ["📁 ", governance.project]
-								}),
-								/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
-									style: {
-										display: "flex",
-										alignItems: "center",
-										gap: 1,
-										padding: "2px 4px",
-										border: `1px solid ${BORDER}`,
-										borderRadius: 6,
-										background: "transparent"
-									},
-									children: [
-										/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-											type: "button",
-											onClick: () => stepFontScale(-1),
-											disabled: fontScale === FONT_SCALES[0],
-											title: "缩小字号",
-											"aria-label": "缩小字号",
-											style: fontBtn(fontScale === FONT_SCALES[0]),
-											children: "−"
-										}),
-										/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
-											title: "当前字号（整页等比缩放）",
-											"aria-live": "polite",
-											style: {
-												fontSize: 10.5,
-												color: TEXT_DIM,
-												minWidth: 30,
-												textAlign: "center",
-												fontVariantNumeric: "tabular-nums"
-											},
-											children: [Math.round(fontScale * 100), "%"]
-										}),
-										/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
-											type: "button",
-											onClick: () => stepFontScale(1),
-											disabled: fontScale === FONT_SCALES[FONT_SCALES.length - 1],
-											title: "放大字号",
-											"aria-label": "放大字号",
-											style: fontBtn(fontScale === FONT_SCALES[FONT_SCALES.length - 1]),
-											children: "+"
-										})
-									]
-								}),
-								refreshBtn()
-							]
+							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+								style: {
+									display: "flex",
+									alignItems: "center",
+									gap: 1,
+									padding: "2px 4px",
+									border: `1px solid ${BORDER}`,
+									borderRadius: 6,
+									background: "transparent"
+								},
+								children: [
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => stepFontScale(-1),
+										disabled: fontScale === FONT_SCALES[0],
+										title: "缩小字号",
+										"aria-label": "缩小字号",
+										style: fontBtn(fontScale === FONT_SCALES[0]),
+										children: "−"
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
+										title: "当前字号（整页等比缩放）",
+										"aria-live": "polite",
+										style: {
+											fontSize: 10.5,
+											color: TEXT_DIM,
+											minWidth: 30,
+											textAlign: "center",
+											fontVariantNumeric: "tabular-nums"
+										},
+										children: [Math.round(fontScale * 100), "%"]
+									}),
+									/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => stepFontScale(1),
+										disabled: fontScale === FONT_SCALES[FONT_SCALES.length - 1],
+										title: "放大字号",
+										"aria-label": "放大字号",
+										style: fontBtn(fontScale === FONT_SCALES[FONT_SCALES.length - 1]),
+										children: "+"
+									})
+								]
+							}), refreshBtn()]
 						})]
 					}),
 					round !== null && /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
