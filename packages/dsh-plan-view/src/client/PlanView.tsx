@@ -1921,7 +1921,7 @@ function OverviewView({ tickets, efforts, cases, tests, defects, ledgers, effort
   }), [defects])
   const activeLedgers = useMemo(() => ledgers.flatMap(f => {
     const e = parseLedgerEntries(f.body)[0]
-    if (e === undefined || ledgerStage(e, f.effort, tickets) !== '可启动') return []
+    if (e === undefined || ledgerStage(e, tickets) !== '可启动') return []
     return [{ ticket: f, label: `${e.id} ${e.title}`, sub: e.source || f.effort?.split('/').pop() || '' }]
   }), [ledgers, tickets])
   const row = (t: ParsedTicket, right?: React.ReactNode) => (
@@ -2375,7 +2375,7 @@ export function PlanView(props: { ctx: any; sessionId?: string }) {
   const openLedgerCount = (list: ParsedTicket[]) => list.filter(t => {
     const e = parseLedgerEntries(t.body)[0]
     if (e === undefined) return false
-    const stage = ledgerStage(e, t.effort, mapTickets)
+    const stage = ledgerStage(e, mapTickets)
     return stage === '可启动' || stage === '阻塞中'
   }).length
   const openDefectCount = (list: ParsedTicket[]) => list.reduce((n, f) => {
@@ -2985,12 +2985,15 @@ function LedgerView({ ledgers, mapTickets, scope, ctx, sessions, onChanged, read
   const [filter, setFilter] = useState<'unsold' | 'ready' | 'blocked' | 'spawned' | 'closed' | 'all'>('unsold')
   const stageOf = (t: ParsedTicket): string => {
     const e = parseLedgerEntries(t.body)[0]
-    return e === undefined ? '可启动' : ledgerStage(e, t.effort, mapTickets)
+    return e === undefined ? '可启动' : ledgerStage(e, mapTickets)
   }
   const shown = filter === 'all' ? ledgers : ledgers.filter(t => {
     const s = stageOf(t)
     if (filter === 'unsold') return s === '可启动' || s === '阻塞中'
-    return s === filter
+    const stageByFilter: Record<typeof filter, string> = {
+      ready: '可启动', blocked: '阻塞中', spawned: '已转票', closed: '已销',
+    }
+    return s === (stageByFilter[filter] ?? filter)
   })
   const stageCount = (s: string) => ledgers.filter(t => stageOf(t) === s).length
   const counts = {
