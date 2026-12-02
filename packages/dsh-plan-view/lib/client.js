@@ -3324,12 +3324,15 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 								const specOnly = e.mapRaw === "";
 								return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
 									onClick: () => {
-										setEffortIdx(i);
+										if (!on) {
+											setEffortIdx(i);
+											return;
+										}
 										copyText(e.dir.split("/").pop() ?? e.dir).then((ok) => {
 											if (ok) showToast("已复制到剪贴板");
 										});
 									},
-									title: `${e.dir}（点击复制名称）${specOnly ? "（spec-only 实施图：无 map.md，凭 spec.md 加载，工单页无 Destination）" : ""}${done ? "（全部工单已验收）" : ""}`,
+									title: `${e.dir}${on ? "（当前图，点击复制名称）" : "（点击切换到这张图）"}${specOnly ? "（spec-only 实施图：无 map.md，凭 spec.md 加载，工单页无 Destination）" : ""}${done ? "（全部工单已验收）" : ""}`,
 									style: {
 										fontSize: 11.5,
 										padding: "4px 12px",
