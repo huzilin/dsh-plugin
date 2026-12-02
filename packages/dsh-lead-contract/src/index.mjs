@@ -1,9 +1,17 @@
 /**
- * dsh-lead-contract — 把两段工作契约只送进 root agent 的系统提示。
+ * dsh-lead-contract — 按受众把三段工作契约送进对应的系统提示：
+ * - 作者判界 + 派单/合并范式 → 只给 root（lead）
+ * - 收工回报五项             → 只给 subagent
  *
  * 判 root 的首选判据是 `ctx.subagents.rootOf(agent) === agent`（`@deepseek-ai/dsh-subagent`
  * 的公开查询）：普通顶层 agent 解析为自身，子代理解析到它的 root（DSH 里 root 名恒为 lead），
  * 未托管的委派 agent 直接抛错。
+ *
+ * 可见性靠「按受众写正文／对另一受众写空遮蔽」+ 作用域链近层胜出实现：每个 agent 都注册
+ * 三段同名 section，受众匹配写正文、不匹配写空串。root 注册的正文会被子代理继承，所以
+ * 子代理必须用同名空段盖掉 root-only 段；subagent 注册的回报段自己层胜出、root 侧写空串
+ * 兜底。空 text 在 renderPrompt 时被丢弃，故另一受众最终看不到该段。对称注册不依赖
+ * 「父看不到子层」的方向假设。
  *
  * 为什么不在 `inject` 里声明 subagents：cordis 的 `inject` 只有「必需」一种形态，声明了就等于
  * 「没有委派能力的进程里本插件整条不激活」——而恰恰那种进程里契约最该在。改成惰性取用后，
@@ -24,12 +32,15 @@ export const name = 'dsh-lead-contract';
 
 export function apply(ctx) {
   ctx.on('agent/created', ({ agent }) => {
-    if (!isRootAgent(ctx, agent)) return;
-    for (const { name: sectionName, order, text } of SECTIONS) {
+    const root = isRootAgent(ctx, agent);
+    for (const { name: sectionName, order, text, audience } of SECTIONS) {
+      const visible = audience === 'root' ? root : !root;
       agent.ctx.systemPrompt.section({
         name: sectionName,
         order,
-        text,
+        // 受众匹配写正文、不匹配写空遮蔽。作用域链向下继承 + 近层胜出 +
+        // 空 text 渲染丢弃，三者合起来让每段只在目标受众的系统提示里出现。
+        text: visible ? text : '',
         interpolate: false,
       });
     }

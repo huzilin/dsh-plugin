@@ -1,7 +1,7 @@
 {
   "name": "dsh-lead-contract",
   "version": "0.1.0",
-  "description": "Host-scoped plugin: inject the author↔lead decision contract and the lead→subagent dispatch skeleton into the root agent's system prompt only — subagents resolve to their root and receive nothing.",
+  "description": "Host-scoped plugin: inject the author↔lead decision contract and the lead→subagent dispatch skeleton into the root agent only, and the subagent report skeleton into subagents only, via same-name empty-section shadowing along the scope chain.",
   "type": "module",
   "main": "src/index.mjs",
   "exports": {
