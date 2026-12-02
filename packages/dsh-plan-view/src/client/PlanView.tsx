@@ -985,10 +985,33 @@ function renameSession(sessions: SessionsFace, sessionId: string, title: string)
   } catch { /* 命名失败忽略 */ }
 }
 
+/**
+ * 复制到剪贴板（含非安全上下文兜底）：iPad/手机经局域网 http 访问时
+ * navigator.clipboard 为 undefined，必须退回 textarea + execCommand；
+ * 调用点在用户点击手势内，满足 iOS 对手势窗口的要求。
+ */
+function copyText(text: string): void {
+  if (navigator.clipboard !== undefined) {
+    void navigator.clipboard.writeText(text).catch(() => legacyCopy(text))
+    return
+  }
+  legacyCopy(text)
+}
+
+function legacyCopy(text: string): void {
+  const ta = document.createElement('textarea')
+  ta.value = text
+  ta.style.cssText = 'position:fixed;top:-40px;opacity:0'
+  document.body.appendChild(ta)
+  ta.select()
+  try { document.execCommand('copy') } catch { /* 此环境复制不了，静默 */ }
+  document.body.removeChild(ta)
+}
+
 /** 注入走不通时的兜底：把指令复制到剪贴板，人手动粘贴。返回给用户看的话。 */
 async function copyFallback(text: string): Promise<string> {
   try {
-    await navigator.clipboard?.writeText(text)
+    copyText(text)
     return '指令已复制到剪贴板——粘贴到输入框确认后发送。'
   } catch {
     return '此环境连剪贴板都不可用，请手动把指令粘进输入框。'
@@ -1154,7 +1177,7 @@ function DetailModal({ ticket, planDir, scope, ctx, sessions, onChanged, onClose
         <span
           key={id}
           title={`外部 agent session: ${id}——点击复制恢复命令`}
-          onClick={() => { const cmd = `zcode --resume ${id}`; void navigator.clipboard?.writeText(cmd); setMsg(`已复制恢复命令：${cmd}（粘贴到终端执行）`) }}
+          onClick={() => { const cmd = `zcode --resume ${id}`; copyText(cmd); setMsg(`已复制恢复命令：${cmd}（粘贴到终端执行）`) }}
           style={{ fontSize: 11, padding: '2px 9px', borderRadius: 999, background: '#609bfa18', color: '#609bfa', border: `1px solid ${BORDER}`, cursor: 'pointer' }}
         >
           📎 {label} {id}
@@ -1790,7 +1813,7 @@ function EffortChips({ efforts, all, effortIdx, setEffortIdx, countFor, totalCou
             return (
               <span key={e.dir} onClick={() => {
                 setEffortIdx(i)
-                void navigator.clipboard?.writeText(e.dir.split('/').pop() ?? e.dir).catch(() => {})
+                copyText(e.dir.split('/').pop() ?? e.dir)
               }} title={`${e.dir}（点击复制名称）${specOnly ? '（spec-only 实施图：无 map.md，凭 spec.md 加载，工单页无 Destination）' : ''}${done ? '（全部工单已验收）' : ''}`} style={{ fontSize: 11.5, padding: '4px 12px', borderRadius: 999, cursor: 'pointer', border: `1px solid ${on ? accent : done ? '#4ed17e55' : BORDER}`, color: on || done ? accent : TEXT_FAINT, background: on ? `${accent}22` : 'transparent' }}>
                 {kind ? MAP_KIND_META[kind].icon : '🗺️'} {e.dir.split('/').pop()}{specOnly ? ' 📄' : ''} <span style={{ opacity: .7 }}>{countFor(e.dir)}</span>
               </span>

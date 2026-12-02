@@ -1049,10 +1049,33 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				if (r !== void 0 && typeof r.catch === "function") r.catch(() => {});
 			} catch {}
 		}
+		/**
+		* 复制到剪贴板（含非安全上下文兜底）：iPad/手机经局域网 http 访问时
+		* navigator.clipboard 为 undefined，必须退回 textarea + execCommand；
+		* 调用点在用户点击手势内，满足 iOS 对手势窗口的要求。
+		*/
+		function copyText(text) {
+			if (navigator.clipboard !== void 0) {
+				navigator.clipboard.writeText(text).catch(() => legacyCopy(text));
+				return;
+			}
+			legacyCopy(text);
+		}
+		function legacyCopy(text) {
+			const ta = document.createElement("textarea");
+			ta.value = text;
+			ta.style.cssText = "position:fixed;top:-40px;opacity:0";
+			document.body.appendChild(ta);
+			ta.select();
+			try {
+				document.execCommand("copy");
+			} catch {}
+			document.body.removeChild(ta);
+		}
 		/** 注入走不通时的兜底：把指令复制到剪贴板，人手动粘贴。返回给用户看的话。 */
 		async function copyFallback(text) {
 			try {
-				await navigator.clipboard?.writeText(text);
+				copyText(text);
 				return "指令已复制到剪贴板——粘贴到输入框确认后发送。";
 			} catch {
 				return "此环境连剪贴板都不可用，请手动把指令粘进输入框。";
@@ -1234,7 +1257,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 					title: `外部 agent session: ${id}——点击复制恢复命令`,
 					onClick: () => {
 						const cmd = `zcode --resume ${id}`;
-						navigator.clipboard?.writeText(cmd);
+						copyText(cmd);
 						setMsg(`已复制恢复命令：${cmd}（粘贴到终端执行）`);
 					},
 					style: {
@@ -3279,7 +3302,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 								return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
 									onClick: () => {
 										setEffortIdx(i);
-										navigator.clipboard?.writeText(e.dir.split("/").pop() ?? e.dir).catch(() => {});
+										copyText(e.dir.split("/").pop() ?? e.dir);
 									},
 									title: `${e.dir}（点击复制名称）${specOnly ? "（spec-only 实施图：无 map.md，凭 spec.md 加载，工单页无 Destination）" : ""}${done ? "（全部工单已验收）" : ""}`,
 									style: {
