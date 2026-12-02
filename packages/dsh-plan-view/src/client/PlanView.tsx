@@ -989,33 +989,57 @@ function renameSession(sessions: SessionsFace, sessionId: string, title: string)
  * 复制到剪贴板（含非安全上下文兜底）：iPad/手机经局域网 http 访问时
  * navigator.clipboard 为 undefined，必须退回 textarea + execCommand；
  * 调用点在用户点击手势内，满足 iOS 对手势窗口的要求。
+ * @returns 是否复制成功（供调用方提示用）。
  */
-function copyText(text: string): void {
+async function copyText(text: string): Promise<boolean> {
   if (navigator.clipboard !== undefined) {
-    void navigator.clipboard.writeText(text).catch(() => legacyCopy(text))
-    return
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      return legacyCopy(text)
+    }
   }
-  legacyCopy(text)
+  return legacyCopy(text)
 }
 
-function legacyCopy(text: string): void {
+function legacyCopy(text: string): boolean {
   const ta = document.createElement('textarea')
   ta.value = text
   ta.style.cssText = 'position:fixed;top:-40px;opacity:0'
   document.body.appendChild(ta)
   ta.select()
-  try { document.execCommand('copy') } catch { /* 此环境复制不了，静默 */ }
+  let ok = false
+  try { ok = document.execCommand('copy') } catch { ok = false }
   document.body.removeChild(ta)
+  return ok
+}
+
+let toastTimer: ReturnType<typeof setTimeout> | undefined
+/** 页面底部浮一条 1.5s 自动消失的小提示（复制反馈用）。 */
+function showToast(message: string): void {
+  const prev = document.getElementById('plan-view-toast')
+  if (prev !== null) {
+    clearTimeout(toastTimer)
+    prev.remove()
+  }
+  const el = document.createElement('div')
+  el.id = 'plan-view-toast'
+  el.textContent = message
+  el.style.cssText = 'position:fixed;left:50%;bottom:48px;transform:translateX(-50%);z-index:9999;padding:6px 14px;border-radius:8px;background:rgba(30,33,40,.92);border:1px solid #3a3f4a;color:#cfd3da;font-size:12px;pointer-events:none;transition:opacity .3s;opacity:0'
+  document.body.appendChild(el)
+  requestAnimationFrame(() => { el.style.opacity = '1' })
+  toastTimer = setTimeout(() => {
+    el.style.opacity = '0'
+    setTimeout(() => el.remove(), 300)
+  }, 1500)
 }
 
 /** 注入走不通时的兜底：把指令复制到剪贴板，人手动粘贴。返回给用户看的话。 */
 async function copyFallback(text: string): Promise<string> {
-  try {
-    copyText(text)
-    return '指令已复制到剪贴板——粘贴到输入框确认后发送。'
-  } catch {
-    return '此环境连剪贴板都不可用，请手动把指令粘进输入框。'
-  }
+  return (await copyText(text))
+    ? '指令已复制到剪贴板——粘贴到输入框确认后发送。'
+    : '此环境连剪贴板都不可用，请手动把指令粘进输入框。'
 }
 
 function DetailModal({ ticket, planDir, scope, ctx, sessions, onChanged, onClose, readOnly }: {
@@ -1813,7 +1837,7 @@ function EffortChips({ efforts, all, effortIdx, setEffortIdx, countFor, totalCou
             return (
               <span key={e.dir} onClick={() => {
                 setEffortIdx(i)
-                copyText(e.dir.split('/').pop() ?? e.dir)
+                void copyText(e.dir.split('/').pop() ?? e.dir).then(ok => { if (ok) showToast('已复制到剪贴板') })
               }} title={`${e.dir}（点击复制名称）${specOnly ? '（spec-only 实施图：无 map.md，凭 spec.md 加载，工单页无 Destination）' : ''}${done ? '（全部工单已验收）' : ''}`} style={{ fontSize: 11.5, padding: '4px 12px', borderRadius: 999, cursor: 'pointer', border: `1px solid ${on ? accent : done ? '#4ed17e55' : BORDER}`, color: on || done ? accent : TEXT_FAINT, background: on ? `${accent}22` : 'transparent' }}>
                 {kind ? MAP_KIND_META[kind].icon : '🗺️'} {e.dir.split('/').pop()}{specOnly ? ' 📄' : ''} <span style={{ opacity: .7 }}>{countFor(e.dir)}</span>
               </span>
