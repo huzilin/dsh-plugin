@@ -416,7 +416,8 @@ function forwardUpgrade(request, socket, head, targetPort, secret, days) {
  * @param secret - 签名密钥。
  */
 export function respondToDoor(request, response, config, door, secret) {
-    const targetPort = config.targetPort !== 0 ? config.targetPort : door.webPort();
+    const configured = config.targetPort;
+    const targetPort = typeof configured === 'number' && configured > 0 ? configured : door.webPort();
     if (targetPort === undefined) {
         response.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' });
         response.end('dsh-mobile-door: 找不到 DSH 的端口\n');
@@ -467,7 +468,9 @@ export function createDoor(config, door) {
     };
     const created = createServer(handle);
     created.on('upgrade', (request, socket, head) => {
-        const targetPort = config.targetPort !== 0 ? config.targetPort : door.webPort();
+        // `!== 0` 对 undefined 为真——漏写 targetPort 时会把 undefined 当端口用。显式判正整数。
+        const configured = config.targetPort;
+        const targetPort = typeof configured === 'number' && configured > 0 ? configured : door.webPort();
         if (targetPort === undefined) {
             socket.destroy();
             return;

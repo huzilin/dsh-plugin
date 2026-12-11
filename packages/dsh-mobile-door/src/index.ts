@@ -454,7 +454,10 @@ export function respondToDoor(
   door: DoorContext,
   secret: Buffer,
 ): void {
-  const targetPort = config.targetPort !== 0 ? config.targetPort : door.webPort()
+  // `!== 0` 对 undefined 为真——若宿主 patch 漏写 targetPort（整体替换式 patch 的常见坑），
+  // 会把 undefined 当端口用，绕过 webPort 发现、恒回 503。故显式判「配了正整数才用」。
+  const configured = config.targetPort
+  const targetPort = typeof configured === 'number' && configured > 0 ? configured : door.webPort()
   if (targetPort === undefined) {
     response.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' })
     response.end('dsh-mobile-door: 找不到 DSH 的端口\n')
@@ -510,7 +513,10 @@ export function createDoor(
 
   const created = createServer(handle)
   created.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
-    const targetPort = config.targetPort !== 0 ? config.targetPort : door.webPort()
+    // `!== 0` 对 undefined 为真——若宿主 patch 漏写 targetPort（整体替换式 patch 的常见坑），
+  // 会把 undefined 当端口用，绕过 webPort 发现、恒回 503。故显式判「配了正整数才用」。
+  const configured = config.targetPort
+  const targetPort = typeof configured === 'number' && configured > 0 ? configured : door.webPort()
     if (targetPort === undefined) { socket.destroy(); return }
     const rawHost = request.headers.host
     if (rawHost === undefined) { socket.destroy(); return }

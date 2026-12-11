@@ -422,3 +422,42 @@ describe('apply 在 webServer 尚未挂载时不炸', () => {
     }
   })
 })
+describe('targetPort 漏写时不误判', () => {
+  /**
+   * 整体替换式的 patch 若漏写 targetPort，config.targetPort 是 undefined。
+   * 旧判断 `config.targetPort !== 0` 对 undefined 为真 → 直接把 undefined 当端口，
+   * 绕过 webPort 发现，门恒回 503「找不到 DSH 的端口」。
+   * 2026-12-11 生产实证踩到此坑（生产 patch 只写了 door/doorPort 两键）。
+   * 修法：只有「配了正整数」才用，否则一律走 webPort 发现。
+   */
+  it('targetPort 未配置时走 webPort 发现，而非把 undefined 当端口', async () => {
+    const previousHome = process.env.DSH_HOME
+    process.env.DSH_HOME = writeCredentials(mkdtempSync(join(tmpdir(), 'door-tp-')), SECRET)
+    const upstream = await startUpstream()
+    const effects = []
+    let injectCallback
+    const ctx = {
+      inject: (_services, cb) => { injectCallback = cb },
+      effect: (fn) => { effects.push(fn) },
+    }
+    const loopbackPort = await freePort()
+
+    try {
+      // 刻意**不传** targetPort（模拟 patch 漏写）。
+      apply(ctx, { door: true, doorPort: loopbackPort, days: DAYS })
+      await waitTcp(loopbackPort, 3000)
+      injectCallback({ webServer: { port: upstream.port } })
+      await new Promise(r => setTimeout(r, 80))
+
+      const authority = `127.0.0.1:${String(loopbackPort)}`
+      const res = await call(loopbackPort, '/', { host: authority, headers: { connection: 'close' } })
+      assert.equal(res.status, 200, 'targetPort 漏写时应回退到 webPort 发现，而不是 503')
+      assert.doesNotMatch(res.body, /找不到 DSH 的端口/)
+      assert.match(res.body, /<!doctype html>/i)
+    } finally {
+      for (const fn of effects) { try { fn() } catch { /* 清理失败不掩盖断言 */ } }
+      upstream.close()
+      process.env.DSH_HOME = previousHome
+    }
+  })
+})
