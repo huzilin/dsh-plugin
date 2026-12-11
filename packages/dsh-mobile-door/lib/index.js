@@ -515,8 +515,22 @@ export function createDoor(config, door) {
 export function apply(ctx, config) {
     if (!config.door)
         return;
+    // webServer 的 port 在 listen 之前是 undefined（WebServer.port getter 的契约），
+    // 且宿主重启后服务对象是新的。在 apply 里一次性求值会把这个瞬间值固化进闭包，
+    // 之后门请求永远拿不到端口、恒回 503「找不到 DSH 的端口」。
+    // 改用 ctx.inject 跟随服务生命周期，每次请求现读。
+    let liveWebPort;
+    ctx.inject(['webServer'], (webCtx) => {
+        const ws = webCtx.webServer;
+        liveWebPort = () => ws?.port;
+        console.log(`[dsh-mobile-door] webServer 就绪（port=${String(ws?.port)}）`);
+        ctx.effect(() => () => {
+            liveWebPort = undefined;
+            console.log('[dsh-mobile-door] webServer 已卸载，端口来源随生命周期清空');
+        }, 'dsh-mobile-door: 端口来源随 webServer 生命周期');
+    });
     const door = createDoor(config, {
-        webPort: () => ctx.webServer.port,
+        webPort: () => liveWebPort?.(),
         log: (message) => { console.log(`[dsh-mobile-door] ${message}`); },
     });
     ctx.effect(() => () => { door.close(); }, 'dsh-mobile-door: 代理入口');

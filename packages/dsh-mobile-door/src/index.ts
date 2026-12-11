@@ -551,8 +551,29 @@ export function createDoor(
  */
 export function apply(ctx: Context, config: Config): void {
   if (!config.door) return
+
+  // webServer 有生命周期：它的 port 在 Web 主机尚未起来时是 undefined，
+  // 且宿主重启后是个新对象。在 apply 里一次性读 `ctx.webServer.port` 会把这个
+  // 早于 Web 主机就绪的瞬间值固化成闭包里的一次求值——之后服务重建也不会更新，
+  // 每个门请求都回 503「找不到 DSH 的端口」。
+  // 故用 ctx.inject 跟随服务生命周期拿最新对象，每次请求现读 port。
+  // （同一处修法先例：dsh-restart 的路由注册，见其 apply 的 webServer 段注释。）
+  //
+  // config.targetPort 仍然优先：配了固定端口就不依赖服务发现，连 webServer
+  // 都不必就绪（0 = 未配置 = 走服务发现）。
+  let liveWebPort: (() => number | undefined) | undefined
+  ctx.inject(['webServer'], (webCtx) => {
+    const ws = webCtx.webServer as { port?: number } | undefined
+    liveWebPort = () => ws?.port
+    console.log(`[dsh-mobile-door] webServer 就绪（port=${String(ws?.port)}）`)
+    ctx.effect(() => () => {
+      liveWebPort = undefined
+      console.log('[dsh-mobile-door] webServer 已卸载，端口来源随生命周期清空')
+    }, 'dsh-mobile-door: 端口来源随 webServer 生命周期')
+  })
+
   const door = createDoor(config, {
-    webPort: () => ctx.webServer.port,
+    webPort: () => liveWebPort?.(),
     log: (message) => { console.log(`[dsh-mobile-door] ${message}`) },
   })
   ctx.effect(() => () => { door.close() }, 'dsh-mobile-door: 代理入口')

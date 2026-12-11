@@ -7,13 +7,15 @@
 import assert from 'node:assert/strict'
 import { createHash, createHmac } from 'node:crypto'
 import http from 'node:http'
+import net from 'node:net'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, it } from 'node:test'
 
 import {
-  canonicalAuthority, cookieName, createDoor, doorPage, isSignedHere, mintCookie, readSigningSecret,
+  apply, canonicalAuthority, cookieName, createDoor, doorPage, isSignedHere, mintCookie,
+  readSigningSecret,
 } from '../lib/index.js'
 
 const SECRET = Buffer.from('0123456789abcdef0123456789abcdef', 'utf8')
@@ -44,6 +46,29 @@ async function startUpstream() {
     port: typeof address === 'object' && address !== null ? address.port : 0,
     seen,
     close: () => { server.close() },
+  }
+}
+
+/** 取一个当前空闲的回环端口（避免与其他测试/残留进程撞车）。 */
+async function freePort() {
+  const server = http.createServer()
+  await new Promise(resolve => { server.listen(0, '127.0.0.1', resolve) })
+  const port = server.address().port
+  await new Promise(resolve => { server.close(resolve) })
+  return port
+}
+
+/** 等某个回环端口可建立 TCP 连接（门 listen 完成的判据）。 */
+async function waitTcp(port, timeoutMs) {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    const ok = await new Promise((resolve) => {
+      const socket = net.connect({ host: '127.0.0.1', port }, () => { socket.destroy(); resolve(true) })
+      socket.on('error', () => { socket.destroy(); resolve(false) })
+    })
+    if (ok) return
+    if (Date.now() > deadline) throw new Error(`端口 ${port} 在 ${timeoutMs}ms 内未 listen`)
+    await new Promise(r => setTimeout(r, 25))
   }
 }
 
@@ -336,5 +361,64 @@ describe('页面模板', () => {
     const html = doorPage('h:1', { name: 'n', value: 'v' }, 1)
     assert.match(html, /document\.cookie = "n=v; path=\/; max-age=86400/u)
     assert.match(html, /location\.replace\("http:\/\/h:1\/"\)/u)
+  })
+})
+
+describe('apply 在 webServer 尚未挂载时不炸', () => {
+  /**
+   * 2026-12-11 生产事故的真实形态：apply() 执行时 `ctx.webServer` 这个**服务对象
+   * 本身还不存在**（不是「存在但 port 为 undefined」，而是整个属性缺失——服务尚未
+   * 挂载到 ctx 上）。
+   *
+   * 旧实现 `webPort: () => ctx.webServer.port` 在每个门请求到来时读 `ctx.webServer`，
+   * 此时抛 TypeError: Cannot read properties of undefined (reading 'port'）——
+   * 落到 respondToDoor 的 catch 分支，对外表现为 503「找不到 DSH 的端口」，
+   * 且此后永不恢复（webServer 后来挂上了也不会重试）。
+   *
+   * 修复改用 ctx.inject(['webServer'], cb) 跟随服务生命周期：服务未就绪时
+   * liveWebPort 保持 undefined（门回 503 等人来读，不抛错）；服务就绪后回调赋值，
+   * 端口随即可读。
+   */
+  it('ctx 无 webServer 时 apply 不抛错，且服务就绪后端口可读', async () => {
+    const previousHome = process.env.DSH_HOME
+    process.env.DSH_HOME = writeCredentials(mkdtempSync(join(tmpdir(), 'door-life-')), SECRET)
+    const upstream = await startUpstream()
+    const effects = []
+    let injectCallback
+    // 关键：这里**不给** ctx.webServer 属性，模拟服务尚未挂载。
+    const ctx = {
+      inject: (_services, cb) => { injectCallback = cb },
+      effect: (fn) => { effects.push(fn) },
+    }
+    const loopbackPort = await freePort()
+
+    try {
+      // 旧实现在这一步之后的首次请求就会 TypeError→503 且永不恢复。
+      assert.doesNotThrow(
+        () => apply(ctx, { door: true, doorPort: loopbackPort, days: DAYS, targetPort: 0 }),
+        'webServer 未挂载时 apply 不应抛错',
+      )
+      await waitTcp(loopbackPort, 3000)
+      const authority = `127.0.0.1:${String(loopbackPort)}`
+
+      // ① 服务未就绪：门回 503（明确报错，不是崩溃）
+      const before = await call(loopbackPort, '/', { host: authority })
+      assert.equal(before.status, 503)
+      assert.match(before.body, /找不到 DSH 的端口/)
+
+      // ② 服务挂载就绪（cordis 在依赖就绪时回调 ctx.inject 的 cb）
+      assert.equal(typeof injectCallback, 'function', 'ctx.inject 应被调用以跟随服务生命周期')
+      injectCallback({ webServer: { port: upstream.port } })
+
+      // ③ 门必须立刻能读到新端口，不再 503
+      const after = await call(loopbackPort, '/', { host: authority, headers: { connection: 'close' } })
+      assert.equal(after.status, 200, '服务就绪后不应再报找不到端口')
+      assert.doesNotMatch(after.body, /找不到 DSH 的端口/)
+      assert.match(after.body, /<!doctype html>/i, '应回进门页（无凭据时先给页面再转发）')
+    } finally {
+      for (const fn of effects) { try { fn() } catch { /* 清理失败不掩盖断言 */ } }
+      upstream.close()
+      process.env.DSH_HOME = previousHome
+    }
   })
 })
