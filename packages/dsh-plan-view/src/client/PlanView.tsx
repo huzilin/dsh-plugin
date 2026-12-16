@@ -1793,6 +1793,18 @@ function SpeculationTypeView({ kind, tickets, assetFiles, pathBase, planDir, sco
   )
 }
 
+// QA 三态聚合（2026-12-16）：判断源为票面 frontmatter 三标记（qa_cases/qa_tested/
+// qa_accepted 由 to/run-qa 环按契约回写），不解析 qa/test.md 自由文本——执行记录只作详情入口。
+// accepted 只对被测票（qa_cases）判全验收：收口/探针等非被测票不参与，免得永远绿不了。
+function qaStateOf(tickets: ParsedTicket[]) {
+  const qa = tickets.filter(t => t.qaCases)
+  return {
+    cases: qa.length > 0,
+    tested: tickets.some(t => t.qaTested),
+    accepted: qa.length > 0 && qa.every(t => t.qaAccepted),
+  }
+}
+
 function EffortChips({ efforts, all, effortIdx, setEffortIdx, countFor, totalCount, right }: {
   efforts: { dir: string; mapRaw: string; specRaw?: string }[]
   all: ParsedTicket[]
@@ -1834,13 +1846,15 @@ function EffortChips({ efforts, all, effortIdx, setEffortIdx, countFor, totalCou
             const done = allAccepted(e.dir)
             const accent = done ? '#4ed17e' : ACCENT
             const specOnly = e.mapRaw === ''
+            const qs = qaStateOf(all.filter(t => inEffort(t, e.dir)))
+            const qaTitle = [qs.cases && '测例已构建', qs.tested && '已跑批', qs.accepted && '被测票全验收'].filter(Boolean).join('·')
             return (
               <span key={e.dir} onClick={() => {
                 // 语义分层（2026-12-02 拍板）：未选中＝只切图；已选中再点＝复制名称。
                 if (!on) { setEffortIdx(i); return }
                 void copyText(e.dir.split('/').pop() ?? e.dir).then(ok => { if (ok) showToast('已复制到剪贴板') })
-              }} title={`${e.dir}${on ? '（当前图，点击复制名称）' : '（点击切换到这张图）'}${specOnly ? '（spec-only 实施图：无 map.md，凭 spec.md 加载，工单页无 Destination）' : ''}${done ? '（全部工单已验收）' : ''}`} style={{ fontSize: 11.5, padding: '4px 12px', borderRadius: 999, cursor: 'pointer', border: `1px solid ${on ? accent : done ? '#4ed17e55' : BORDER}`, color: on || done ? accent : TEXT_FAINT, background: on ? `${accent}22` : 'transparent' }}>
-                {kind ? MAP_KIND_META[kind].icon : '🗺️'} {e.dir.split('/').pop()}{specOnly ? ' 📄' : ''} <span style={{ opacity: .7 }}>{countFor(e.dir)}</span>
+              }} title={`${e.dir}${on ? '（当前图，点击复制名称）' : '（点击切换到这张图）'}${specOnly ? '（spec-only 实施图：无 map.md，凭 spec.md 加载，工单页无 Destination）' : ''}${done ? '（全部工单已验收）' : ''}${qaTitle ? `（QA：${qaTitle}）` : ''}`} style={{ fontSize: 11.5, padding: '4px 12px', borderRadius: 999, cursor: 'pointer', border: `1px solid ${on ? accent : done ? '#4ed17e55' : BORDER}`, color: on || done ? accent : TEXT_FAINT, background: on ? `${accent}22` : 'transparent' }}>
+                {kind ? MAP_KIND_META[kind].icon : '🗺️'} {e.dir.split('/').pop()}{specOnly ? ' 📄' : ''} <span style={{ opacity: .7 }}>{countFor(e.dir)}</span>{qs.tested && <span title="已跑批（任一被测票 qa_tested）" style={{ opacity: .85 }}>🧪</span>}{qs.accepted && !done && <span title="被测票全验收（qa_accepted）" style={{ opacity: .85 }}>🏁</span>}
               </span>
             )
           })}

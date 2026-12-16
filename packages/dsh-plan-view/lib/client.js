@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
 		Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 		let react = require("react");
 		let react_jsx_runtime = require("react/jsx-runtime");
-		//#region src/client/api.ts
+		// src/client/api.ts
 		async function planView(method, payload) {
 			const resp = await fetch(`/plan-view/${method}`, {
 				method: "POST",
@@ -71,8 +71,7 @@ window.__ModuleLoader__.load({
 		async function sessionAlive(sessionId) {
 			return (await sessionList()).find((s) => s.sessionId === sessionId);
 		}
-		//#endregion
-		//#region src/client/input-bridge.ts
+		// src/client/input-bridge.ts
 		/**
 		* 输入桥：把宿主输入区的草稿写入能力（setDraft）捕获成按钮可调用的 injector。
 		*
@@ -156,8 +155,7 @@ window.__ModuleLoader__.load({
 				return () => {};
 			}
 		}
-		//#endregion
-		//#region src/client/file-path.ts
+		// src/client/file-path.ts
 		/**
 		* 票面文件路径的两个纯函数：①按会话地址化（点击打开用）；②按工作区相对化
 		* （页面显示用）。抽出来是因为渲染点有十来个，各写一遍必然漂移；且本模块
@@ -220,8 +218,7 @@ window.__ModuleLoader__.load({
 			const rTail = r.split("/assets/").pop();
 			return tail !== void 0 && rTail === tail;
 		}
-		//#endregion
-		//#region src/client/PlanView.tsx
+		// src/client/PlanView.tsx
 		/**
 		* Plan view v2: reads one governance root — the wiki repo's <wiki root>/<project>/
 		* (2026-11-15 split, same-day second ruling: full migration). Both faces live
@@ -299,11 +296,12 @@ window.__ModuleLoader__.load({
 			let fence = null;
 			for (const line of body.split("\n")) {
 				const m = line.match(/^\s*(```+|~~~+)/);
-				if (fence === null) if (m) {
-					fence = m[1][0] ?? "`";
-					out.push("");
-				} else out.push(line);
-				else {
+				if (fence === null) {
+					if (m) {
+						fence = m[1][0] ?? "`";
+						out.push("");
+					} else out.push(line);
+				} else {
 					if (m && m[1][0] === fence) fence = null;
 					out.push("");
 				}
@@ -661,7 +659,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				children: shown
 			});
 		}
-		const TICKET_TYPES = new Set([
+		const TICKET_TYPES = /* @__PURE__ */ new Set([
 			"task",
 			"research",
 			"prototype",
@@ -738,12 +736,12 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 			}
 			return KIND_META[k];
 		}
-		const SPECULATION_TYPES = new Set([
+		const SPECULATION_TYPES = /* @__PURE__ */ new Set([
 			"research",
 			"grilling",
 			"prototype"
 		]);
-		const IMPL_TYPES = new Set(["task"]);
+		const IMPL_TYPES = /* @__PURE__ */ new Set(["task"]);
 		function mapKind(dir, tickets) {
 			let speculation = false, impl = false;
 			for (const t of tickets) {
@@ -1259,15 +1257,17 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 			});
 			const actions = [];
 			if (!readOnly) {
-				if (kind === "ticket") if (ticket.session !== void 0 && rebind) {
-					actions.push(btn("新建 session 并重新绑定", () => void createAndBind(ADVANCE_PROMPT(ticket)), "create", "#f7ad31"));
-					actions.push(btn("取消", () => {
-						setRebind(false);
-						setMsg(null);
-					}, "cancel", "#666"));
-				} else {
-					if (ticket.session === void 0) actions.push(btn("🧭 开始推演", () => void dispatchTicket("explore"), "explore"));
-					actions.push(btn("▶ 推进", () => void dispatchTicket("advance"), "advance"));
+				if (kind === "ticket") {
+					if (ticket.session !== void 0 && rebind) {
+						actions.push(btn("新建 session 并重新绑定", () => void createAndBind(ADVANCE_PROMPT(ticket)), "create", "#f7ad31"));
+						actions.push(btn("取消", () => {
+							setRebind(false);
+							setMsg(null);
+						}, "cancel", "#666"));
+					} else {
+						if (ticket.session === void 0) actions.push(btn("🧭 开始推演", () => void dispatchTicket("explore"), "explore"));
+						actions.push(btn("▶ 推进", () => void dispatchTicket("advance"), "advance"));
+					}
 				}
 				if (kind === "approval" && pending) actions.push(btn("✅ 拍板（预填 /plan-approve）", () => void settle(), "settle", "#4ed17e"));
 			}
@@ -1979,7 +1979,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				return tickets.some((t) => !t.type) ? [...named, NO_TYPE] : named;
 			}, [tickets]);
 			const [typeSet, setTypeSet] = (0, react.useState)(() => new Set(Object.keys(TYPE_THEME)));
-			const [kindSet, setKindSet] = (0, react.useState)(() => new Set([
+			const [kindSet, setKindSet] = (0, react.useState)(() => /* @__PURE__ */ new Set([
 				"ticket",
 				"approval",
 				"note"
@@ -2270,7 +2270,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 										setQuery("");
 										setStatusSet(new Set(OUTSTANDING));
 										setTypeSet(new Set(allTypes));
-										setKindSet(new Set([
+										setKindSet(/* @__PURE__ */ new Set([
 											"ticket",
 											"approval",
 											"note"
@@ -2555,9 +2555,15 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				]
 			});
 		}
-		const NODE_W = 176, STEP_X = 200, NODE_H = 66;
-		const RUNG_TOP = 140, RUNG_STEP = 110;
-		const START_Y = 36, END_GAP = 110, CAP_H = 30, CAP_W = 100;
+		const NODE_W = 176;
+		const STEP_X = 200;
+		const NODE_H = 66;
+		const RUNG_TOP = 140;
+		const RUNG_STEP = 110;
+		const START_Y = 36;
+		const END_GAP = 110;
+		const CAP_H = 30;
+		const CAP_W = 100;
 		const START = "\0start";
 		const END = "\0end";
 		function layoutGraph(tickets) {
@@ -2610,7 +2616,8 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 			const W = side.length > 0 ? Math.max(W_MAIN, W_MAIN + sideGap + (maxSideRow - 1) * STEP_X + NODE_W + 40) : W_MAIN;
 			const pos = /* @__PURE__ */ new Map();
 			layers.forEach((o, li) => {
-				const left = (W_MAIN - (o.length * STEP_X - 24)) / 2;
+				const lw = o.length * STEP_X - 24;
+				const left = (W_MAIN - lw) / 2;
 				o.forEach((t, i) => {
 					const x = left + i * STEP_X;
 					pos.set(t.id, {
@@ -3257,6 +3264,14 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				]
 			});
 		}
+		function qaStateOf(tickets) {
+			const qa = tickets.filter((t) => t.qaCases);
+			return {
+				cases: qa.length > 0,
+				tested: tickets.some((t) => t.qaTested),
+				accepted: qa.length > 0 && qa.every((t) => t.qaAccepted)
+			};
+		}
 		function EffortChips({ efforts, all, effortIdx, setEffortIdx, countFor, totalCount, right }) {
 			const groups = [
 				"speculation",
@@ -3322,6 +3337,12 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 								const done = allAccepted(e.dir);
 								const accent = done ? "#4ed17e" : ACCENT;
 								const specOnly = e.mapRaw === "";
+								const qs = qaStateOf(all.filter((t) => inEffort(t, e.dir)));
+								const qaTitle = [
+									qs.cases && "测例已构建",
+									qs.tested && "已跑批",
+									qs.accepted && "被测票全验收"
+								].filter(Boolean).join("·");
 								return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
 									onClick: () => {
 										if (!on) {
@@ -3332,7 +3353,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 											if (ok) showToast("已复制到剪贴板");
 										});
 									},
-									title: `${e.dir}${on ? "（当前图，点击复制名称）" : "（点击切换到这张图）"}${specOnly ? "（spec-only 实施图：无 map.md，凭 spec.md 加载，工单页无 Destination）" : ""}${done ? "（全部工单已验收）" : ""}`,
+									title: `${e.dir}${on ? "（当前图，点击复制名称）" : "（点击切换到这张图）"}${specOnly ? "（spec-only 实施图：无 map.md，凭 spec.md 加载，工单页无 Destination）" : ""}${done ? "（全部工单已验收）" : ""}${qaTitle ? `（QA：${qaTitle}）` : ""}`,
 									style: {
 										fontSize: 11.5,
 										padding: "4px 12px",
@@ -3351,6 +3372,16 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 										/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 											style: { opacity: .7 },
 											children: countFor(e.dir)
+										}),
+										qs.tested && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+											title: "已跑批（任一被测票 qa_tested）",
+											style: { opacity: .85 },
+											children: "🧪"
+										}),
+										qs.accepted && !done && /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
+											title: "被测票全验收（qa_accepted）",
+											style: { opacity: .85 },
+											children: "🏁"
 										})
 									]
 								}, e.dir);
@@ -5699,13 +5730,12 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 			const shown = filter === "all" ? ledgers : ledgers.filter((t) => {
 				const s = stageOf(t);
 				if (filter === "unsold") return s === "可启动" || s === "阻塞中";
-				const stageByFilter = {
+				return s === ({
 					ready: "可启动",
 					blocked: "阻塞中",
 					spawned: "已转票",
 					closed: "已销"
-				};
-				return s === (stageByFilter[filter] ?? filter);
+				}[filter] ?? filter);
 			});
 			const stageCount = (s) => ledgers.filter((t) => stageOf(t) === s).length;
 			const counts = {
@@ -6087,7 +6117,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 			}
 			return [];
 		}
-		const DEFECT_CLOSED = new Set([
+		const DEFECT_CLOSED = /* @__PURE__ */ new Set([
 			"已关闭",
 			"关闭",
 			"挂起"
@@ -6857,8 +6887,9 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 									const sx = a.x + NODE_W, sy = a.y + NODE_H / 2;
 									const ex = b.x, ey = b.y + NODE_H / 2;
 									const slotX = ex - 18;
+									const d = ey === sy ? `M ${sx} ${sy} L ${ex} ${ey}` : `M ${sx} ${sy} L ${slotX} ${sy} L ${slotX} ${ey} L ${ex} ${ey}`;
 									return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
-										d: ey === sy ? `M ${sx} ${sy} L ${ex} ${ey}` : `M ${sx} ${sy} L ${slotX} ${sy} L ${slotX} ${ey} L ${ex} ${ey}`,
+										d,
 										fill: "none",
 										stroke: on ? st.color : "rgba(255,255,255,.16)",
 										strokeWidth: on ? 2.2 : 1.4,
@@ -7341,8 +7372,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				})]
 			});
 		}
-		//#endregion
-		//#region src/client/plan-icon.tsx
+		// src/client/plan-icon.tsx
 		/**
 		* Plan 的共用标识：官方侧边栏票 kind、定义 id 与图标。
 		*
@@ -7402,8 +7432,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				]
 			});
 		}
-		//#endregion
-		//#region src/client/entry-button.tsx
+		// src/client/entry-button.tsx
 		/** 本入口在会话头部那一排里的位置：排在底部面板开关（10）之后、状态类控件之前。 */
 		const ENTRY_ORDER = 50;
 		/** 按钮样式：跟随头部其它图标控件的观感（继承文字色、无边框、悬停给一点底色）。 */
@@ -7459,8 +7488,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				} })
 			}, PlanEntryButton));
 		}
-		//#endregion
-		//#region src/client/index.tsx
+		// src/client/index.tsx
 		const inject = [
 			"slots",
 			"sidebarRight",
@@ -7507,7 +7535,6 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				sessionId
 			});
 		}
-		//#endregion
 		exports.apply = apply;
 		exports.inject = inject;
 		return module.exports;

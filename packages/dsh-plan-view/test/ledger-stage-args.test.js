@@ -51,8 +51,12 @@ test('四个细分筛选把英文枚举映射到中文阶段词，不再直接 s
   const i = bundle.indexOf('function LedgerView(')
   assert.ok(i >= 0, '找不到 LedgerView 定义')
   const fn = bundle.slice(i, bundle.indexOf('const stageCount', i))
+  // 2026-12-16：standalone 构建把单次使用的 stageByFilter 内联为
+  // `s === ({ready:"可启动",…}[filter] ?? filter)`，命名提取落空——两种形态都认，
+  // 钉的是「英文枚举经映射表比对」这一行为，不钉变量名。
   const map = fn.match(/stageByFilter\s*=\s*\{([^}]*)\}/)
-  assert.ok(map, 'LedgerView.shown 缺少 stageByFilter 映射表')
+    ?? fn.match(/s === \(\{([^}]*)\}\[filter\]/)
+  assert.ok(map, 'LedgerView.shown 缺少 stageByFilter 映射表（或其内联形态）')
   for (const [en, zh] of [['ready', '可启动'], ['blocked', '阻塞中'], ['spawned', '已转票'], ['closed', '已销']]) {
     assert.match(map[1], new RegExp(`${en}:\\s*["']${zh}["']`), `${en} 未映射到 ${zh}`)
   }
