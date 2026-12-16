@@ -301,14 +301,30 @@ export function doorPage(authority: string, cookie: { name: string, value: strin
  * @param days - 有效期天数。
  * @returns 要发给 DSH 的 Cookie 头；没有内容时为 undefined。
  */
+const credentialCache = new Map<string, string>()
+function cachedRelayCookie(authority: string, secret: Buffer, days: number): string {
+  const hit = credentialCache.get(authority)
+  if (hit !== undefined) {
+    try {
+      const body = JSON.parse(Buffer.from(hit.split('.')[1] ?? '', 'base64url').toString('utf8')) as Record<string, unknown>
+      if (body['authority'] === authority && typeof body['expiresAt'] === 'number' && body['expiresAt'] > Date.now())
+        return hit
+    } catch {
+      credentialCache.delete(authority)
+    }
+  }
+  const relayed = mintCookie(authority, secret, days)
+  credentialCache.set(authority, relayed.value)
+  return relayed.value
+}
+
 function relayCookies(
   header: string | string[] | undefined,
   authority: string,
   secret: Buffer,
   days: number,
 ): string | undefined {
-  const relayed = mintCookie(authority, secret, days)
-  const relayedPair = `${relayed.name}=${relayed.value}`
+  const relayedPair = `${cookieName(authority)}=${cachedRelayCookie(authority, secret, days)}`
   if (header === undefined) return relayedPair
   const joined = Array.isArray(header) ? header.join('; ') : header
   const kept = joined.split(';')

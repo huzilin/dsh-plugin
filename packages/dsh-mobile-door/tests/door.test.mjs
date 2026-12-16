@@ -224,6 +224,21 @@ describe('代理入口', () => {
     assert.match(seen.headers.cookie, /other=1/, '其余 cookie 照常转发')
   })
 
+  it('同一 authority 的多次转发复用同一张回环凭据，不每次现铸', async () => {
+    const port = door.port() ?? 0
+    const host = `192.168.3.197:${String(port)}`
+    const relayedValue = (seen) => seen.headers.cookie.split('; ')
+      .find(part => part.startsWith('dsh-auth-'))?.split('=')[1]
+    await call(port, '/api/reuse-1', { host, cookie })
+    const first = relayedValue(upstream.seen.at(-1))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    await call(port, '/api/reuse-2', { host, cookie })
+    const second = relayedValue(upstream.seen.at(-1))
+    assert.ok(first, '第一次转发要带回环凭据')
+    assert.ok(second, '第二次转发要带回环凭据')
+    assert.equal(second, first, '同一 authority 在有效期内应复用同一张凭据')
+  })
+
   it('POST 也会转发', async () => {
     const port = door.port() ?? 0
     const host = `192.168.3.197:${String(port)}`
