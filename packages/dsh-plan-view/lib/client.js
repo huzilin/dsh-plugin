@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
 		Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 		let react = require("react");
 		let react_jsx_runtime = require("react/jsx-runtime");
-		// src/client/api.ts
+		//#region src/client/api.ts
 		async function planView(method, payload) {
 			const resp = await fetch(`/plan-view/${method}`, {
 				method: "POST",
@@ -71,7 +71,8 @@ window.__ModuleLoader__.load({
 		async function sessionAlive(sessionId) {
 			return (await sessionList()).find((s) => s.sessionId === sessionId);
 		}
-		// src/client/input-bridge.ts
+		//#endregion
+		//#region src/client/input-bridge.ts
 		/**
 		* 输入桥：把宿主输入区的草稿写入能力（setDraft）捕获成按钮可调用的 injector。
 		*
@@ -155,7 +156,8 @@ window.__ModuleLoader__.load({
 				return () => {};
 			}
 		}
-		// src/client/file-path.ts
+		//#endregion
+		//#region src/client/file-path.ts
 		/**
 		* 票面文件路径的两个纯函数：①按会话地址化（点击打开用）；②按工作区相对化
 		* （页面显示用）。抽出来是因为渲染点有十来个，各写一遍必然漂移；且本模块
@@ -218,7 +220,8 @@ window.__ModuleLoader__.load({
 			const rTail = r.split("/assets/").pop();
 			return tail !== void 0 && rTail === tail;
 		}
-		// src/client/PlanView.tsx
+		//#endregion
+		//#region src/client/PlanView.tsx
 		/**
 		* Plan view v2: reads one governance root — the wiki repo's <wiki root>/<project>/
 		* (2026-11-15 split, same-day second ruling: full migration). Both faces live
@@ -296,12 +299,11 @@ window.__ModuleLoader__.load({
 			let fence = null;
 			for (const line of body.split("\n")) {
 				const m = line.match(/^\s*(```+|~~~+)/);
-				if (fence === null) {
-					if (m) {
-						fence = m[1][0] ?? "`";
-						out.push("");
-					} else out.push(line);
-				} else {
+				if (fence === null) if (m) {
+					fence = m[1][0] ?? "`";
+					out.push("");
+				} else out.push(line);
+				else {
 					if (m && m[1][0] === fence) fence = null;
 					out.push("");
 				}
@@ -659,7 +661,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				children: shown
 			});
 		}
-		const TICKET_TYPES = /* @__PURE__ */ new Set([
+		const TICKET_TYPES = new Set([
 			"task",
 			"research",
 			"prototype",
@@ -736,12 +738,12 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 			}
 			return KIND_META[k];
 		}
-		const SPECULATION_TYPES = /* @__PURE__ */ new Set([
+		const SPECULATION_TYPES = new Set([
 			"research",
 			"grilling",
 			"prototype"
 		]);
-		const IMPL_TYPES = /* @__PURE__ */ new Set(["task"]);
+		const IMPL_TYPES = new Set(["task"]);
 		function mapKind(dir, tickets) {
 			let speculation = false, impl = false;
 			for (const t of tickets) {
@@ -1102,18 +1104,21 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 		async function copyFallback(text) {
 			return await copyText(text) ? "指令已复制到剪贴板——粘贴到输入框确认后发送。" : "此环境连剪贴板都不可用，请手动把指令粘进输入框。";
 		}
+		const DETAIL_DIALOG_CSS = ".plan-view-ticket-dialog[open]{display:flex}.plan-view-ticket-dialog::backdrop{background:transparent}";
 		function DetailModal({ ticket, planDir, scope, ctx, sessions, onChanged, onClose, readOnly }) {
 			const [busy, setBusy] = (0, react.useState)(null);
 			const [msg, setMsg] = (0, react.useState)(null);
 			const [rebind, setRebind] = (0, react.useState)(false);
+			const dialogRef = (0, react.useRef)(null);
 			const fullBody = ticket.body;
 			(0, react.useEffect)(() => {
-				const onKey = (e) => {
-					if (e.key === "Escape") onClose();
+				const dialog = dialogRef.current;
+				if (dialog === null) return;
+				if (!dialog.open) dialog.showModal();
+				return () => {
+					if (dialog.open) dialog.close();
 				};
-				window.addEventListener("keydown", onKey);
-				return () => window.removeEventListener("keydown", onKey);
-			}, [onClose]);
+			}, []);
 			/**
 			* 触发宿主会话切换（`sessions.open`）。实测宿主 select→通知→渲染链可能同步
 			* 挂死，因此绝不留在 await 链上：宏任务里调用、吞掉一切异常，调用即视为已触发。
@@ -1257,17 +1262,15 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 			});
 			const actions = [];
 			if (!readOnly) {
-				if (kind === "ticket") {
-					if (ticket.session !== void 0 && rebind) {
-						actions.push(btn("新建 session 并重新绑定", () => void createAndBind(ADVANCE_PROMPT(ticket)), "create", "#f7ad31"));
-						actions.push(btn("取消", () => {
-							setRebind(false);
-							setMsg(null);
-						}, "cancel", "#666"));
-					} else {
-						if (ticket.session === void 0) actions.push(btn("🧭 开始推演", () => void dispatchTicket("explore"), "explore"));
-						actions.push(btn("▶ 推进", () => void dispatchTicket("advance"), "advance"));
-					}
+				if (kind === "ticket") if (ticket.session !== void 0 && rebind) {
+					actions.push(btn("新建 session 并重新绑定", () => void createAndBind(ADVANCE_PROMPT(ticket)), "create", "#f7ad31"));
+					actions.push(btn("取消", () => {
+						setRebind(false);
+						setMsg(null);
+					}, "cancel", "#666"));
+				} else {
+					if (ticket.session === void 0) actions.push(btn("🧭 开始推演", () => void dispatchTicket("explore"), "explore"));
+					actions.push(btn("▶ 推进", () => void dispatchTicket("advance"), "advance"));
 				}
 				if (kind === "approval" && pending) actions.push(btn("✅ 拍板（预填 /plan-approve）", () => void settle(), "settle", "#4ed17e"));
 			}
@@ -1323,18 +1326,34 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 					]
 				}, id);
 			});
-			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
+			return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("dialog", {
+				ref: dialogRef,
+				className: "plan-view-ticket-dialog",
 				style: {
 					position: "fixed",
 					inset: 0,
+					width: "auto",
+					height: "auto",
+					maxWidth: "none",
+					maxHeight: "none",
+					margin: 0,
+					padding: 0,
+					border: "none",
+					overflow: "visible",
 					background: "rgba(0,0,0,.6)",
-					display: "flex",
 					alignItems: "center",
 					justifyContent: "center",
-					zIndex: 100
+					color: "inherit",
+					font: "inherit"
 				},
-				onClick: onClose,
-				children: /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
+				onClick: (e) => {
+					if (e.target === e.currentTarget) onClose();
+				},
+				onCancel: (e) => {
+					e.preventDefault();
+					onClose();
+				},
+				children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("style", { children: DETAIL_DIALOG_CSS }), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 					style: {
 						width: "min(1080px, 94vw)",
 						maxHeight: "88vh",
@@ -1573,7 +1592,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 							dangerouslySetInnerHTML: { __html: md(body) }
 						})
 					]
-				})
+				})]
 			});
 		}
 		function ViewA({ tickets, planDir, scope, ctx, sessions, onChanged, destination, readOnly, prog }) {
@@ -1979,7 +1998,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				return tickets.some((t) => !t.type) ? [...named, NO_TYPE] : named;
 			}, [tickets]);
 			const [typeSet, setTypeSet] = (0, react.useState)(() => new Set(Object.keys(TYPE_THEME)));
-			const [kindSet, setKindSet] = (0, react.useState)(() => /* @__PURE__ */ new Set([
+			const [kindSet, setKindSet] = (0, react.useState)(() => new Set([
 				"ticket",
 				"approval",
 				"note"
@@ -2270,7 +2289,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 										setQuery("");
 										setStatusSet(new Set(OUTSTANDING));
 										setTypeSet(new Set(allTypes));
-										setKindSet(/* @__PURE__ */ new Set([
+										setKindSet(new Set([
 											"ticket",
 											"approval",
 											"note"
@@ -2555,15 +2574,9 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				]
 			});
 		}
-		const NODE_W = 176;
-		const STEP_X = 200;
-		const NODE_H = 66;
-		const RUNG_TOP = 140;
-		const RUNG_STEP = 110;
-		const START_Y = 36;
-		const END_GAP = 110;
-		const CAP_H = 30;
-		const CAP_W = 100;
+		const NODE_W = 176, STEP_X = 200, NODE_H = 66;
+		const RUNG_TOP = 140, RUNG_STEP = 110;
+		const START_Y = 36, END_GAP = 110, CAP_H = 30, CAP_W = 100;
 		const START = "\0start";
 		const END = "\0end";
 		function layoutGraph(tickets) {
@@ -2616,8 +2629,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 			const W = side.length > 0 ? Math.max(W_MAIN, W_MAIN + sideGap + (maxSideRow - 1) * STEP_X + NODE_W + 40) : W_MAIN;
 			const pos = /* @__PURE__ */ new Map();
 			layers.forEach((o, li) => {
-				const lw = o.length * STEP_X - 24;
-				const left = (W_MAIN - lw) / 2;
+				const left = (W_MAIN - (o.length * STEP_X - 24)) / 2;
 				o.forEach((t, i) => {
 					const x = left + i * STEP_X;
 					pos.set(t.id, {
@@ -6117,7 +6129,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 			}
 			return [];
 		}
-		const DEFECT_CLOSED = /* @__PURE__ */ new Set([
+		const DEFECT_CLOSED = new Set([
 			"已关闭",
 			"关闭",
 			"挂起"
@@ -6887,9 +6899,8 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 									const sx = a.x + NODE_W, sy = a.y + NODE_H / 2;
 									const ex = b.x, ey = b.y + NODE_H / 2;
 									const slotX = ex - 18;
-									const d = ey === sy ? `M ${sx} ${sy} L ${ex} ${ey}` : `M ${sx} ${sy} L ${slotX} ${sy} L ${slotX} ${ey} L ${ex} ${ey}`;
 									return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("path", {
-										d,
+										d: ey === sy ? `M ${sx} ${sy} L ${ex} ${ey}` : `M ${sx} ${sy} L ${slotX} ${sy} L ${slotX} ${ey} L ${ex} ${ey}`,
 										fill: "none",
 										stroke: on ? st.color : "rgba(255,255,255,.16)",
 										strokeWidth: on ? 2.2 : 1.4,
@@ -7372,7 +7383,8 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				})]
 			});
 		}
-		// src/client/plan-icon.tsx
+		//#endregion
+		//#region src/client/plan-icon.tsx
 		/**
 		* Plan 的共用标识：官方侧边栏票 kind、定义 id 与图标。
 		*
@@ -7432,7 +7444,8 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				]
 			});
 		}
-		// src/client/entry-button.tsx
+		//#endregion
+		//#region src/client/entry-button.tsx
 		/** 本入口在会话头部那一排里的位置：排在底部面板开关（10）之后、状态类控件之前。 */
 		const ENTRY_ORDER = 50;
 		/** 按钮样式：跟随头部其它图标控件的观感（继承文字色、无边框、悬停给一点底色）。 */
@@ -7488,7 +7501,8 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				} })
 			}, PlanEntryButton));
 		}
-		// src/client/index.tsx
+		//#endregion
+		//#region src/client/index.tsx
 		const inject = [
 			"slots",
 			"sidebarRight",
@@ -7535,6 +7549,7 @@ h4.pvm-h{font-size:13.5px;color:${TEXT_DIM}}
 				sessionId
 			});
 		}
+		//#endregion
 		exports.apply = apply;
 		exports.inject = inject;
 		return module.exports;

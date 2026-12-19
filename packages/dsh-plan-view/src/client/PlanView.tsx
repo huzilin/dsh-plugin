@@ -1042,6 +1042,10 @@ async function copyFallback(text: string): Promise<string> {
     : '此环境连剪贴板都不可用，请手动把指令粘进输入框。'
 }
 
+// 居中只在 [open] 时生效，避免 inline display 盖掉 UA 对 closed <dialog> 的 display:none；
+// 遮罩沿用 dialog 自身背景，清掉 UA ::backdrop 默认底色以免叠加变暗。
+const DETAIL_DIALOG_CSS = '.plan-view-ticket-dialog[open]{display:flex}.plan-view-ticket-dialog::backdrop{background:transparent}'
+
 function DetailModal({ ticket, planDir, scope, ctx, sessions, onChanged, onClose, readOnly }: {
   ticket: ParsedTicket
   planDir: string
@@ -1055,15 +1059,17 @@ function DetailModal({ ticket, planDir, scope, ctx, sessions, onChanged, onClose
   const [busy, setBusy] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [rebind, setRebind] = useState(false) // E1: bound session died — offering recreate
+  const dialogRef = useRef<HTMLDialogElement | null>(null)
   // 完整正文就在 ticket.body（snapshot 一次带回的原文去 frontmatter）——
   // 此前这里每次打开还发一次 fsRead 重读同一文件，纯浪费。
   const fullBody = ticket.body
-  // Close on Escape, and lock the background from scrolling while open.
+  // 原生模态进 top layer；Esc 由 dialog 的 cancel 接管，卸载时 close 释放 top layer/inert。
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+    const dialog = dialogRef.current
+    if (dialog === null) return
+    if (!dialog.open) dialog.showModal()
+    return () => { if (dialog.open) dialog.close() }
+  }, [])
 
   /**
    * 触发宿主会话切换（`sessions.open`）。实测宿主 select→通知→渲染链可能同步
@@ -1221,7 +1227,14 @@ function DetailModal({ ticket, planDir, scope, ctx, sessions, onChanged, onClose
     )
   })
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }} onClick={onClose}>
+    <dialog
+      ref={dialogRef}
+      className="plan-view-ticket-dialog"
+      style={{ position: 'fixed', inset: 0, width: 'auto', height: 'auto', maxWidth: 'none', maxHeight: 'none', margin: 0, padding: 0, border: 'none', overflow: 'visible', background: 'rgba(0,0,0,.6)', alignItems: 'center', justifyContent: 'center', color: 'inherit', font: 'inherit' }}
+      onClick={e => { if (e.target === e.currentTarget) onClose() }}
+      onCancel={e => { e.preventDefault(); onClose() }}
+    >
+      <style>{DETAIL_DIALOG_CSS}</style>
       <div style={{ width: 'min(1080px, 94vw)', maxHeight: '88vh', display: 'flex', flexDirection: 'column', background: HEADER_BG, border: `1px solid ${BORDER}`, borderRadius: 14, boxShadow: '0 16px 48px rgba(0,0,0,.55)' }} onClick={e => e.stopPropagation()}>
         <style>{MD_CSS}</style>
         <div style={{ padding: '16px 20px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1257,7 +1270,7 @@ function DetailModal({ ticket, planDir, scope, ctx, sessions, onChanged, onClose
         )}
         <div style={{ flex: 1, overflowY: 'auto', padding: '14px 20px 20px', fontSize: 13, color: TEXT_DIM }} dangerouslySetInnerHTML={{ __html: md(body) }} />
       </div>
-    </div>
+    </dialog>
   )
 }
 
